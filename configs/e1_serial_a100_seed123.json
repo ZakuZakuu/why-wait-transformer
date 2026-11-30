@@ -1,0 +1,29 @@
+{
+  "run_name": "e1_serial_a100_seed123",
+  "seed": 123,
+  "model": {
+    "vocab_size": 8192,
+    "context_length": 512,
+    "d_model": 512,
+    "n_layers": 8,
+    "n_heads": 8,
+    "d_ff": 1408,
+    "parallel": false,
+    "use_sdpa": false,
+    "rope_base": 10000.0,
+    "tie_embeddings": true
+  },
+  "train": {
+    "micro_batch_size": 32,
+    "grad_accum_steps": 2,
+    "target_tokens": 100000000,
+    "eval_interval": 250,
+    "checkpoint_steps": [0, 50, 150, 300, 600, 1000, 1500, 2000, 2500, 3052],
+    "lr": 0.0006,
+    "min_lr": 0.00006,
+    "warmup_steps": 150,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "precision": "bf16"
+  }
+}
