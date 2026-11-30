@@ -8,6 +8,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from why_wait.data import load_token_bin
@@ -49,6 +50,8 @@ def validate_parity(serial: dict, parallel: dict) -> ModelConfig:
     parallel_model = ModelConfig(**parallel["model"])
     if serial_model.parallel is not False or parallel_model.parallel is not True:
         raise ValueError("E1 requires serial.parallel=false and parallel.parallel=true.")
+    if serial_model.serial_layers is not None or parallel_model.serial_layers is not None:
+        raise ValueError("Paired E1 requires uniform block routing. Use run_single.py for serial_layers.")
 
     # Compare resolved defaults as well as explicit settings so the block
     # wiring is the only model change. Match micro-batches too: TokenStream
@@ -71,6 +74,33 @@ def file_sha256(path: Path) -> str:
         for chunk in iter(lambda: file.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def override_max_steps(config: dict, max_steps: int) -> None:
+    train = config["train"]
+    train["max_steps"] = max_steps
+    checkpoints = train.get("checkpoint_steps", [0])
+    train["checkpoint_steps"] = sorted({step for step in checkpoints if step <= max_steps} | {max_steps})
+
+
+def load_prepared_tokens(data_dir: Path, vocab_size: int) -> tuple[dict[str, np.ndarray], dict[str, str]]:
+    manifest_path = data_dir / "data_manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    tokens = {}
+    hashes = {}
+    for split in ("train", "val"):
+        path = data_dir / f"{split}.bin"
+        if path.stat().st_size % 2:
+            raise ValueError(f"{path} must contain whole uint16 token IDs.")
+        token_ids = load_token_bin(path)
+        if not token_ids.size or token_ids.max() >= vocab_size:
+            raise ValueError(f"{path} must be nonempty with token IDs below vocab_size={vocab_size}.")
+        key = f"{split}_sha256"
+        hashes[key] = file_sha256(path)
+        if key in manifest and hashes[key] != manifest[key]:
+            raise ValueError(f"{path} does not match {key} in {manifest_path}.")
+        tokens[split] = token_ids
+    return tokens, hashes
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -106,31 +136,9 @@ def main(argv: list[str] | None = None) -> None:
         model_cfg = validate_parity(configs["serial"], configs["parallel"])
         if args.max_steps is not None:
             for config in configs.values():
-                train = config["train"]
-                train["max_steps"] = args.max_steps
-                checkpoints = train.get("checkpoint_steps", [0])
-                train["checkpoint_steps"] = sorted(
-                    {step for step in checkpoints if step <= args.max_steps} | {args.max_steps}
-                )
+                override_max_steps(config, args.max_steps)
 
-        data_manifest = (
-            json.loads(data_manifest_path.read_text(encoding="utf-8"))
-            if data_manifest_path.exists() else {}
-        )
-        hashes = {}
-        tokens = {}
-        for split in ("train", "val"):
-            path = args.data_dir / f"{split}.bin"
-            if path.stat().st_size % 2:
-                raise ValueError(f"{path} must contain whole uint16 token IDs.")
-            token_ids = load_token_bin(path)
-            if not token_ids.size or token_ids.max() >= model_cfg.vocab_size:
-                raise ValueError(f"{path} must be nonempty with token IDs below vocab_size={model_cfg.vocab_size}.")
-            key = f"{split}_sha256"
-            hashes[key] = file_sha256(path)
-            if key in data_manifest and hashes[key] != data_manifest[key]:
-                raise ValueError(f"{path} does not match {key} in {data_manifest_path}.")
-            tokens[split] = token_ids
+        tokens, hashes = load_prepared_tokens(args.data_dir, model_cfg.vocab_size)
 
         # Persist a single seeded CPU state dict so both variants load exactly
         # the same tensors, including when launched separately.

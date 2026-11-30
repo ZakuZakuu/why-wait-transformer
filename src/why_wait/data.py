@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple, TypeVar
 
 import numpy as np
 import torch
 
 
+Document = TypeVar("Document")
+
+
 def split_documents(
-    docs: Sequence[str],
+    docs: Sequence[Document],
     val_ratio: float = 0.1,
     seed: int = 42,
-) -> Tuple[List[str], List[str]]:
+) -> Tuple[List[Document], List[Document]]:
     """Document-level split to prevent train/val leakage before BPE or LM training."""
     rng = np.random.default_rng(seed)
     indices = np.arange(len(docs))

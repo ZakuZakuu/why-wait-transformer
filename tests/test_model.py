@@ -1,6 +1,11 @@
 import copy
+from dataclasses import asdict, replace
+
+import pytest
 import torch
+
 from why_wait.model import GPTModel, ModelConfig
+from why_wait.train import load_checkpoint
 
 
 def _small_cfg(parallel: bool) -> ModelConfig:
@@ -38,6 +43,54 @@ def test_serial_and_parallel_parameter_count_and_equivalence():
     assert torch.allclose(logits_s, logits_s_noop, atol=1e-6)
     assert torch.allclose(logits_s_all0, logits_p, atol=1e-6)
     assert not torch.allclose(logits_s, logits_p, atol=1e-5)
+
+
+def test_hybrid_l0_serial_routing_and_parameter_count():
+    torch.manual_seed(42)
+    serial_cfg = _small_cfg(parallel=False)
+    serial = GPTModel(serial_cfg)
+    parallel = GPTModel(replace(serial_cfg, parallel=True))
+    hybrid = GPTModel(replace(serial_cfg, parallel=True, serial_layers=[0]))
+    hybrid.load_state_dict(serial.state_dict(), strict=True)
+    parallel.load_state_dict(serial.state_dict(), strict=True)
+
+    assert hybrid.num_parameters() == serial.num_parameters() == parallel.num_parameters()
+    assert [block.parallel for block in hybrid.blocks] == [False, True, True]
+    x = torch.randint(0, serial_cfg.vocab_size, (2, 8))
+    with torch.no_grad():
+        actual, _ = hybrid(x)
+        expected, _ = serial(x, layer_alphas={1: 0.0, 2: 0.0})
+        expected_from_parallel, _ = parallel(x, layer_alphas={0: 1.0})
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+    torch.testing.assert_close(actual, expected_from_parallel, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("layer", [-1, 3, 0.5])
+def test_hybrid_rejects_invalid_serial_layer(layer):
+    with pytest.raises(ValueError, match="serial_layers"):
+        GPTModel(replace(_small_cfg(parallel=True), serial_layers=[layer]))
+
+
+@pytest.mark.parametrize(("seed", "parallel"), [(42, False), (123, True)])
+def test_legacy_checkpoint_without_serial_layers(tmp_path, seed, parallel):
+    torch.manual_seed(seed)
+    cfg = _small_cfg(parallel)
+    original = GPTModel(cfg)
+    legacy_config = asdict(cfg)
+    del legacy_config["serial_layers"]
+    path = tmp_path / "legacy.pt"
+    torch.save({
+        "model_config": legacy_config, "model_state": original.state_dict(),
+        "step": 7, "tokens_seen": 112,
+    }, path)
+
+    restored = GPTModel(ModelConfig(**legacy_config))
+    assert restored.cfg.serial_layers is None
+    assert all(block.parallel is parallel for block in restored.blocks)
+    assert load_checkpoint(path, restored, restore_rng=False) == (7, 112)
+    x = torch.randint(0, cfg.vocab_size, (1, 4))
+    with torch.no_grad():
+        torch.testing.assert_close(restored(x)[0], original(x)[0], rtol=0, atol=0)
 
 
 def test_causal_mask_prevents_future_leakage():

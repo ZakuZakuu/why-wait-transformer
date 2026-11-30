@@ -34,11 +34,13 @@ def main(argv: list[str] | None = None) -> None:
     checkpoints = parser.add_mutually_exclusive_group(required=True)
     checkpoints.add_argument("--serial-run-dir", type=Path)
     checkpoints.add_argument("--checkpoint-dir", type=Path)
+    checkpoints.add_argument("--checkpoints", nargs="+", type=Path)
     data = parser.add_mutually_exclusive_group(required=True)
     data.add_argument("--data-dir", type=Path)
     data.add_argument("--val-bin", type=Path)
     parser.add_argument("--out-dir", type=Path, default=Path("results/e2_run"))
     parser.add_argument("--alphas", nargs="+", type=float, default=[0.0])
+    parser.add_argument("--skip-heatmaps", action="store_true", help="Write only the intervention CSV")
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--max-batches", type=int, default=16)
     parser.add_argument("--precision", choices=("bf16", "fp32"), default="bf16")
@@ -52,7 +54,9 @@ def main(argv: list[str] | None = None) -> None:
 
     out_csv = args.out_dir / "e2_intervention.csv"
     try:
-        if args.serial_run_dir is not None:
+        if args.checkpoints is not None:
+            paths = args.checkpoints
+        elif args.serial_run_dir is not None:
             paths = manifest_checkpoints(args.serial_run_dir)
         else:
             paths = sorted(args.checkpoint_dir.glob("step_*.pt"), key=lambda p: int(p.stem[5:]))
@@ -67,12 +71,15 @@ def main(argv: list[str] | None = None) -> None:
             paths, load_token_bin(val_path), out_csv, batch_size=args.batch_size,
             alphas=alphas, precision=args.precision, max_batches=args.max_batches, device=args.device,
         )
-        for alpha in alphas:
-            plot_heatmap(out_csv, args.out_dir / f"e2_heatmap_alpha_{alpha}.png", alpha=alpha)
+        if not args.skip_heatmaps:
+            for alpha in alphas:
+                plot_heatmap(out_csv, args.out_dir / f"e2_heatmap_alpha_{alpha}.png", alpha=alpha)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
 
-    print(f"E2 CSV and heatmaps written to {args.out_dir}")
+    print(f"E2 CSV written to {out_csv}")
+    if not args.skip_heatmaps:
+        print(f"E2 heatmaps written to {args.out_dir}")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -24,6 +24,8 @@ class ModelConfig:
     rope_base: float = 10000.0
     rms_eps: float = 1e-6
     tie_embeddings: bool = True
+    # Legacy checkpoints omit this field and keep their global parallel setting.
+    serial_layers: Optional[List[int]] = None
 
     @property
     def head_dim(self) -> int:
@@ -165,8 +167,18 @@ class GPTModel(nn.Module):
     def __init__(self, cfg: ModelConfig) -> None:
         super().__init__()
         self.cfg = cfg
+        serial_layers = cfg.serial_layers
+        if serial_layers is not None and any(
+            type(idx) is not int or not 0 <= idx < cfg.n_layers for idx in serial_layers
+        ):
+            raise ValueError(f"serial_layers must contain integer indices in [0, {cfg.n_layers - 1}]")
         self.tok_emb = nn.Embedding(cfg.vocab_size, cfg.d_model)
         self.blocks = nn.ModuleList([TransformerBlock(cfg) for _ in range(cfg.n_layers)])
+        if serial_layers is not None:
+            # Only routing changes: selected MLPs see x + a, while the other
+            # MLPs read x directly. The blocks retain identical parameters.
+            for idx, block in enumerate(self.blocks):
+                block.parallel = idx not in serial_layers
         self.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_eps)
         self.lm_head = nn.Linear(cfg.d_model, cfg.vocab_size, bias=False)
 

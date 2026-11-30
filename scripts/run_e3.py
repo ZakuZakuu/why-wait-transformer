@@ -25,16 +25,28 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--warmup-steps", type=int)
     parser.add_argument("--measure-steps", type=int)
     parser.add_argument("--device", type=torch.device)
+    parser.add_argument("--use-sdpa", action="store_true", help="Enable PyTorch SDPA in attention")
+    parser.add_argument("--variants", nargs="+", type=str, help="Run only the named E3 variants")
     args = parser.parse_args(argv)
 
     try:
         model_doc = json.loads(args.model_cfg.read_text(encoding="utf-8"))
         model_cfg = ModelConfig(**model_doc.get("model", model_doc))
+        if args.use_sdpa:
+            model_cfg.use_sdpa = True
         config = json.loads(args.e3_cfg.read_text(encoding="utf-8"))
         variants = [
             (variant["name"], int(variant["micro_batch_size"]), int(variant["grad_accum_steps"]))
             for variant in config["variants"]
         ]
+        # Keep the same validation batches when timing a subset or a single variant.
+        eval_batch_size = min((micro for _, micro, _ in variants), default=None)
+        if args.variants is not None:
+            requested = set(args.variants)
+            unknown = requested - {name for name, _, _ in variants}
+            if unknown:
+                raise ValueError(f"Unknown E3 variants: {', '.join(sorted(unknown))}")
+            variants = [variant for variant in variants if variant[0] in requested]
         warmup = args.warmup_steps if args.warmup_steps is not None else int(config["warmup_steps"])
         measure = args.measure_steps if args.measure_steps is not None else int(config["measure_steps"])
         if warmup < 0 or measure < 1:
@@ -51,6 +63,7 @@ def main(argv: list[str] | None = None) -> None:
             model_cfg, state, load_token_bin(args.data_dir / "train.bin"),
             load_token_bin(args.data_dir / "val.bin"), variants, out_dir=args.out_dir,
             warmup_steps=warmup, measure_steps=measure, precision=args.precision, device=args.device,
+            eval_batch_size=eval_batch_size,
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))

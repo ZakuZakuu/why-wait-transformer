@@ -28,6 +28,7 @@ def run_e3_system_benchmark(
     lr: float = 1e-3,
     precision: str = "bf16",
     device: Optional[torch.device] = None,
+    eval_batch_size: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """Compare (micro_batch_size, grad_accum_steps) pairs with identical effective batch size."""
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -45,7 +46,8 @@ def run_e3_system_benchmark(
     if usable_tokens < tokens_per_step:
         raise ValueError("Training tokens are too few for one E3 effective batch.")
     train_tokens = train_tokens[:usable_tokens + 1]
-    eval_batch_size = min(micro_bs for _, micro_bs, _ in variants)
+    if eval_batch_size is None:
+        eval_batch_size = min(micro_bs for _, micro_bs, _ in variants)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     for name, micro_bs, grad_accum in variants:
