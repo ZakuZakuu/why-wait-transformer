@@ -1,0 +1,42 @@
+[
+  {
+    "variant": "mb4_ga8",
+    "micro_batch_size": 4,
+    "grad_accum_steps": 8,
+    "effective_batch_seqs": 32,
+    "tokens_per_second": 57674.35513960323,
+    "peak_memory_allocated_mb": 1585.92431640625,
+    "val_nll": 7.214855909347534,
+    "profile_summary_path": "/home/u220320627/why-wait-transformer/results/e3_a100_seed42/profile_mb4_ga8.txt"
+  },
+  {
+    "variant": "mb8_ga4",
+    "micro_batch_size": 8,
+    "grad_accum_steps": 4,
+    "effective_batch_seqs": 32,
+    "tokens_per_second": 96740.00994151463,
+    "peak_memory_allocated_mb": 2637.96337890625,
+    "val_nll": 7.217032194137573,
+    "profile_summary_path": "/home/u220320627/why-wait-transformer/results/e3_a100_seed42/profile_mb8_ga4.txt"
+  },
+  {
+    "variant": "mb16_ga2",
+    "micro_batch_size": 16,
+    "grad_accum_steps": 2,
+    "effective_batch_seqs": 32,
+    "tokens_per_second": 135514.46432241963,
+    "peak_memory_allocated_mb": 4686.04150390625,
+    "val_nll": 7.222971439361572,
+    "profile_summary_path": "/home/u220320627/why-wait-transformer/results/e3_a100_seed42/profile_mb16_ga2.txt"
+  },
+  {
+    "variant": "mb32_ga1",
+    "micro_batch_size": 32,
+    "grad_accum_steps": 1,
+    "effective_batch_seqs": 32,
+    "tokens_per_second": 137027.31883863144,
+    "peak_memory_allocated_mb": 8702.41455078125,
+    "val_nll": 7.22332501411438,
+    "profile_summary_path": "/home/u220320627/why-wait-transformer/results/e3_a100_seed42/profile_mb32_ga1.txt"
+  }
+]
