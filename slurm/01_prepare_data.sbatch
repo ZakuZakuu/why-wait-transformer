@@ -7,7 +7,12 @@
 
 set -euo pipefail
 
-REPO_URL="${REPO_URL:-https://github.com/ZakuZakuu/why-wait-transformer.git}"
+export PATH="${HOME}/.local/bin:${PATH}"
+export HF_ENDPOINT="${HF_ENDPOINT:-https://hf-mirror.com}"
+export UV_INDEX_URL="${UV_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+export PIP_INDEX_URL="${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+
+REPO_URL="${REPO_URL:-https://gitee.com/ZakuZakuu/why-wait-transformer.git}"
 PROJECT_DIR="${PROJECT_DIR:-${HOME}/why-wait-transformer}"
 DATA_OUT="${DATA_OUT:-${PROJECT_DIR}/data/prepared_fineweb_100m}"
 
