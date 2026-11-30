@@ -8,7 +8,7 @@
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/ZakuZakuu/why-wait-transformer.git}"
-PROJECT_DIR="${PROJECT_DIR:-/home/u220320627/why-wait-transformer}"
+PROJECT_DIR="${PROJECT_DIR:-${HOME}/why-wait-transformer}"
 DATA_OUT="${DATA_OUT:-${PROJECT_DIR}/data/prepared_fineweb_100m}"
 
 echo "=== Host & Environment ==="

@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-PROJECT_DIR="${PROJECT_DIR:-/home/u220320627/why-wait-transformer}"
+PROJECT_DIR="${PROJECT_DIR:-${HOME}/why-wait-transformer}"
 VENV_DIR="${VENV_DIR:-${PROJECT_DIR}/.venv}"
 DATA_DIR="${DATA_DIR:-${PROJECT_DIR}/data/prepared_fineweb_100m}"
 E1_OUT="${E1_OUT:-${PROJECT_DIR}/results/e1_a100_seed42}"
