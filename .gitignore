@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Large artifacts (do not commit to Git)
+data/
+checkpoints/
+*.pt
+*.pth
+*.bin
+*.npy
+*.npz
+*.parquet
+results/runs/
+results/traces/
+
+# OS / IDE / Env
+.DS_Store
+.env
+.vscode/
+.idea/
+.ipynb_checkpoints/
