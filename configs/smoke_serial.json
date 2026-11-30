@@ -1,0 +1,29 @@
+{
+  "run_name": "smoke_serial",
+  "seed": 42,
+  "model": {
+    "vocab_size": 512,
+    "context_length": 64,
+    "d_model": 128,
+    "n_layers": 2,
+    "n_heads": 4,
+    "d_ff": 352,
+    "parallel": false,
+    "use_sdpa": false,
+    "rope_base": 10000.0,
+    "tie_embeddings": true
+  },
+  "train": {
+    "micro_batch_size": 4,
+    "grad_accum_steps": 2,
+    "max_steps": 12,
+    "eval_interval": 6,
+    "checkpoint_steps": [0, 6, 12],
+    "lr": 0.001,
+    "min_lr": 0.0001,
+    "warmup_steps": 3,
+    "weight_decay": 0.01,
+    "grad_clip": 1.0,
+    "precision": "bf16"
+  }
+}
