@@ -127,9 +127,9 @@ def load_checkpoint(
     if restore_rng:
         random.setstate(ckpt["rng_python"])
         np.random.set_state(ckpt["rng_numpy"])
-        torch.set_rng_state(ckpt["rng_torch"])
+        torch.set_rng_state(ckpt["rng_torch"].cpu().to(torch.uint8))
         if torch.cuda.is_available() and "rng_cuda" in ckpt:
-            torch.cuda.set_rng_state_all(ckpt["rng_cuda"])
+            torch.cuda.set_rng_state_all([s.cpu().to(torch.uint8) for s in ckpt["rng_cuda"]])
     return int(ckpt["step"]), int(ckpt["tokens_seen"])
 
 
