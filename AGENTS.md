@@ -33,6 +33,6 @@ These rules apply to all coding agents (Antigravity, Codex CLI, etc.) working in
 - **Compute split**:
   - Local: development, CPU unit tests, plotting, report writing.
   - Colab Pro: E0 GPU smoke tests, quick debugging, lightweight inference/eval (`notebooks/` stays a thin launcher calling `.py` scripts).
-  - A100 dev server: reserved strictly for verified formal runs (E1/E3).
+  - A100 dev server: reserved strictly for verified formal runs (E1/E3). Code is synced via Gitee mirror (`https://gitee.com/ZakuZakuu/why-wait-transformer.git`); always remind the user to click Gitee's sync button after pushing new commits to GitHub before submitting a Slurm job.
 - **Artifacts**: Never commit `.venv/`, large `.pt` checkpoints, or raw datasets. Commit only lightweight CSVs, plots, configs, and run manifests.
 - **Verification**: Always run `uv run pytest -v` after modifying `src/why_wait/` or `scripts/` and confirm all tests pass.

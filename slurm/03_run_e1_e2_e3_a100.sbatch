@@ -32,12 +32,12 @@ python scripts/run_e1.py \
     --parallel-cfg configs/e1_parallel_a100.json \
     --out-dir "${E1_OUT}"
 
-echo "=== [2/3] Formal E2: Checkpoint x Layer alpha=0 Intervention ==="
+echo "=== [2/3] Formal E2: Checkpoint x Layer alpha Intervention ==="
 python scripts/run_e2.py \
     --serial-run-dir "${E1_OUT}/serial" \
     --data-dir "${DATA_DIR}" \
     --out-dir "${E2_OUT}" \
-    --alphas 0.0 \
+    --alphas 0.0 0.5 \
     --batch-size 16 \
     --max-batches 32
 
@@ -49,5 +49,9 @@ python scripts/run_e3.py \
     --out-dir "${E3_OUT}" \
     --init-weights "${E1_OUT}/shared_init.pt"
 
+echo "=== Formal E1 Summary ==="
+cat "${E1_OUT}/e1_summary.json"
+echo "=== Formal E3 Summary ==="
+cat "${E3_OUT}/e3_system_bench.json"
 echo "=== All Formal E1-E3 Experiments Completed ==="
 date

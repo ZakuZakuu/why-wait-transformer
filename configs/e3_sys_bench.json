@@ -4,7 +4,9 @@
   "warmup_steps": 5,
   "measure_steps": 30,
   "variants": [
+    {"name": "mb4_ga8", "micro_batch_size": 4, "grad_accum_steps": 8},
     {"name": "mb8_ga4", "micro_batch_size": 8, "grad_accum_steps": 4},
-    {"name": "mb16_ga2", "micro_batch_size": 16, "grad_accum_steps": 2}
+    {"name": "mb16_ga2", "micro_batch_size": 16, "grad_accum_steps": 2},
+    {"name": "mb32_ga1", "micro_batch_size": 32, "grad_accum_steps": 1}
   ]
 }
