@@ -119,6 +119,8 @@ def load_checkpoint(
     restore_rng: bool = True,
 ) -> Tuple[int, int]:
     ckpt = torch.load(path, map_location=device or "cpu", weights_only=False)
+    if "model_config" in ckpt and ModelConfig(**ckpt["model_config"]) != model.cfg:
+        raise ValueError(f"Checkpoint model config does not match the requested model: {path}")
     model.load_state_dict(ckpt["model_state"])
     if optimizer is not None and "optimizer_state" in ckpt:
         optimizer.load_state_dict(ckpt["optimizer_state"])
@@ -193,6 +195,14 @@ def train_run(
 
     metrics_path = out_dir / "metrics.jsonl"
     saved_ckpts: List[Dict[str, Any]] = []
+    if resume_from is not None and start_step > 0:
+        # Keep the checkpoint used for resuming visible to downstream evaluation.
+        if resume_from.resolve().parent == ckpt_dir.resolve():
+            for step in sorted(checkpoint_steps):
+                path = ckpt_dir / f"step_{step:06d}.pt"
+                if step < start_step and path.is_file():
+                    saved_ckpts.append({"step": step, "tokens_seen": step * tokens_per_step, "path": str(path)})
+        saved_ckpts.append({"step": start_step, "tokens_seen": tokens_seen, "path": str(resume_from.resolve())})
 
     def maybe_save_ckpt(step: int, toks: int) -> None:
         if step in checkpoint_steps:
@@ -238,7 +248,7 @@ def train_run(
         sync_device(device)
         dt = time.perf_counter() - t0
         # Exclude step 1 from throughput measurement as warmup
-        if step > start_step + 1 or max_steps == 1:
+        if step > start_step + 1 or max_steps - start_step == 1:
             pure_train_seconds += dt
             measured_tokens += tokens_per_step
 

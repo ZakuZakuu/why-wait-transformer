@@ -14,7 +14,7 @@ def plot_heatmap(csv_path: Path, out_png: Path, alpha: float = 0.0) -> None:
     rows = []
     with csv_path.open("r", encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            if abs(float(r["alpha"]) - alpha) < 1e-6:
+            if float(r["alpha"]) == alpha:
                 rows.append(r)
 
     if not rows:

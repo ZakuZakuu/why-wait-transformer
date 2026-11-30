@@ -30,6 +30,8 @@ def run_e2_intervention(
     for ckpt_path in checkpoint_paths:
         ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
         mcfg = ModelConfig(**ckpt["model_config"])
+        if mcfg.parallel:
+            raise ValueError(f"E2 requires Serial checkpoints: {ckpt_path}")
         model = GPTModel(mcfg).to(device)
         model.load_state_dict(ckpt["model_state"])
         model.eval()
