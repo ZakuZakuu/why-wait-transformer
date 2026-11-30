@@ -16,7 +16,8 @@ E1_OUT="${E1_OUT:-${PROJECT_DIR}/results/e1_a100_seed123}"
 E2_OUT="${E2_OUT:-${PROJECT_DIR}/results/e2_a100_seed123}"
 
 cd "${PROJECT_DIR}"
-git pull --ff-only || true
+git fetch origin main
+git checkout -f -B main origin/main
 source "${VENV_DIR}/bin/activate"
 
 echo "=== Formal E1 + E2 Replication Run (seed=123) on A100 ==="
