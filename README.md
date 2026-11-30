@@ -55,6 +55,20 @@ python scripts/run_smoke.py --out-dir results/smoke_run
 
 - [x] Research proposal finalized (`docs/research-proposal.md`)
 - [x] Repository skeleton & self-implemented core modules (`src/why_wait/`)
-- [ ] E0 Colab Pro smoke test verified with real logs
+- [x] E0 Colab Pro smoke test verified with real logs (`results/smoke_run/`)
 - [ ] A100 pilot & frozen formal config
 - [ ] E1–E3 formal experiments
+
+## E0 Verified GPU Smoke Test (2026-11-30)
+
+- **Environment**: Google Colab Pro (`Tesla T4`), Python `3.13.16`, PyTorch `2.14.1+cu130`, `BF16 supported: True`
+- **Repro Commands**:
+  ```bash
+  pytest -v
+  python scripts/run_smoke.py --out-dir results/smoke_run
+  ```
+- **Results** (`6 passed` unit tests; E0 smoke wall time: `7.70s`):
+  - **Serial** (`464,128` params): `val_nll` `6.1851 → 4.2119` (PPL `67.49`), `19,824 tok/s`, peak alloc `32.00 MB`
+  - **Parallel** (`464,128` params): `val_nll` `6.1791 → 3.9790` (PPL `53.46`), `20,887 tok/s`, peak alloc `31.75 MB`
+  - **Checkpoint Resume Consistency**: `|val_nll_resumed - val_nll_full| = 0.0` (bit-exact match from `step 6 → 12`)
+  - **E2 & E3 Artifacts**: `results/smoke_run/e2_smoke.csv`, `results/smoke_run/e2_smoke_heatmap.png`, `results/smoke_run/e3_bench/e3_system_bench.json` (`mb4_ga2`: `20,944 tok/s` / `32.00 MB` vs. `mb8_ga1`: `24,774 tok/s` / `36.22 MB`), and `profile_mb*.txt`

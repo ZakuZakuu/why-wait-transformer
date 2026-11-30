@@ -1,0 +1,22 @@
+[
+  {
+    "variant": "mb4_ga2",
+    "micro_batch_size": 4,
+    "grad_accum_steps": 2,
+    "effective_batch_seqs": 8,
+    "tokens_per_second": 20944.232259096163,
+    "peak_memory_allocated_mb": 31.9970703125,
+    "val_nll": 4.348480224609375,
+    "profile_summary_path": "results/smoke_run/e3_bench/profile_mb4_ga2.txt"
+  },
+  {
+    "variant": "mb8_ga1",
+    "micro_batch_size": 8,
+    "grad_accum_steps": 1,
+    "effective_batch_seqs": 8,
+    "tokens_per_second": 24773.876682520142,
+    "peak_memory_allocated_mb": 36.21875,
+    "val_nll": 4.303192138671875,
+    "profile_summary_path": "results/smoke_run/e3_bench/profile_mb8_ga1.txt"
+  }
+]
