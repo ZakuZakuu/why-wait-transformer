@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import heapq
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -48,6 +49,8 @@ class ByteBPETokenizer:
 
         self.special_tokens: Dict[str, int] = {}
         self.id_to_special: Dict[int, str] = {}
+        self._special_re: Optional[re.Pattern[str]] = None
+        self._chunk_cache: Dict[bytes, Tuple[int, ...]] = {}
         for tok in special_tokens or []:
             self.add_special_token(tok)
 
@@ -57,6 +60,9 @@ class ByteBPETokenizer:
         new_id = len(self.vocab) + len(self.special_tokens)
         self.special_tokens[token] = new_id
         self.id_to_special[new_id] = token
+        # Match longer special tokens first when they share a prefix.
+        ordered_tokens = sorted(self.special_tokens, key=len, reverse=True)
+        self._special_re = re.compile("(" + "|".join(map(re.escape, ordered_tokens)) + ")")
         return new_id
 
     @property
@@ -91,37 +97,72 @@ class ByteBPETokenizer:
                 for chunk in PRETOKEN_PATTERN.findall(part):
                     word_counts[tuple(chunk.encode("utf-8"))] += 1
 
+        if not num_merges:
+            return cls(special_tokens=special_tokens)
+
+        # CS336 Assignment 1 optimization: index each pair by the distinct
+        # pre-tokens that contain it. A merge can only change those words.
+        words = list(word_counts.items())
+        del word_counts
+        pair_words: Dict[Tuple[int, int], set[int]] = defaultdict(set)
+        pair_counts: Counter[Tuple[int, int]] = Counter()
+        for word_idx, (word, freq) in enumerate(words):
+            for pair in zip(word, word[1:]):
+                pair_words[pair].add(word_idx)
+                pair_counts[pair] += freq
+
+        # heapq orders (-count, pair) by highest count, then by the
+        # lexicographically smallest pair. Leave old counts in the heap and
+        # discard them on pop if they no longer match the live counts.
+        heap = [(-count, pair) for pair, count in pair_counts.items()]
+        heapq.heapify(heap)
         merges: List[Tuple[int, int]] = []
         for i in range(num_merges):
-            pair_counts: Counter[Tuple[int, int]] = Counter()
-            for word, freq in word_counts.items():
-                if len(word) < 2:
-                    continue
-                for j in range(len(word) - 1):
-                    pair_counts[(word[j], word[j + 1])] += freq
-
-            if not pair_counts:
+            while heap:
+                neg_count, best_pair = heapq.heappop(heap)
+                if pair_counts[best_pair] == -neg_count:
+                    break
+            else:
                 break
 
-            # Deterministic tie-break: highest count, then lexicographically smallest pair
-            best_pair = min(pair_counts.keys(), key=lambda p: (-pair_counts[p], p))
             new_id = 256 + i
             merges.append(best_pair)
 
-            new_word_counts: Counter[Tuple[int, ...]] = Counter()
-            for word, freq in word_counts.items():
-                if len(word) >= 2:
-                    new_word = _merge_pair(word, best_pair, new_id)
+            count_deltas: Counter[Tuple[int, int]] = Counter()
+            for word_idx in tuple(pair_words[best_pair]):
+                word, freq = words[word_idx]
+                new_word = _merge_pair(word, best_pair, new_id)
+                words[word_idx] = (new_word, freq)
+
+                # Count all adjacent occurrences before and after the merge.
+                # In (a, a, a), (a, a) counts twice but merges only once.
+                old_pairs = Counter(zip(word, word[1:]))
+                new_pairs = Counter(zip(new_word, new_word[1:]))
+                for pair in old_pairs.keys() - new_pairs.keys():
+                    pair_words[pair].remove(word_idx)
+                for pair in new_pairs.keys() - old_pairs.keys():
+                    pair_words[pair].add(word_idx)
+                new_pairs.subtract(old_pairs)
+                for pair, delta in new_pairs.items():
+                    count_deltas[pair] += delta * freq
+
+            for pair, delta in count_deltas.items():
+                if not delta:
+                    continue
+                count = pair_counts[pair] + delta
+                if count:
+                    pair_counts[pair] = count
+                    heapq.heappush(heap, (-count, pair))
                 else:
-                    new_word = word
-                new_word_counts[new_word] += freq
-            word_counts = new_word_counts
+                    del pair_counts[pair]
+                    del pair_words[pair]
 
         return cls(merges=merges, special_tokens=special_tokens)
 
-    def _encode_chunk(self, chunk_bytes: bytes) -> List[int]:
-        if not chunk_bytes:
-            return []
+    def _encode_chunk(self, chunk_bytes: bytes) -> Tuple[int, ...]:
+        cached = self._chunk_cache.get(chunk_bytes)
+        if cached is not None:
+            return cached
         ids: Tuple[int, ...] = tuple(chunk_bytes)
         while len(ids) >= 2:
             best_pair = None
@@ -135,16 +176,14 @@ class ByteBPETokenizer:
             if best_pair is None or best_rank is None:
                 break
             ids = _merge_pair(ids, best_pair, 256 + best_rank)
-        return list(ids)
+        self._chunk_cache[chunk_bytes] = ids
+        return ids
 
     def encode(self, text: str, allow_special: bool = True) -> List[int]:
         if not text:
             return []
-        if allow_special and self.special_tokens:
-            special_re = re.compile(
-                "(" + "|".join(re.escape(t) for t in sorted(self.special_tokens, key=len, reverse=True)) + ")"
-            )
-            parts = special_re.split(text)
+        if allow_special and self._special_re:
+            parts = self._special_re.split(text)
         else:
             parts = [text]
 
