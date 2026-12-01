@@ -1,0 +1,12 @@
+[
+  {
+    "variant": "mb16_ga2",
+    "micro_batch_size": 16,
+    "grad_accum_steps": 2,
+    "effective_batch_seqs": 32,
+    "tokens_per_second": 205077.50927428514,
+    "peak_memory_allocated_mb": 3207.42431640625,
+    "val_nll": 7.225749492645264,
+    "profile_summary_path": "results/e3_a100_sdpa_seed42/profile_mb16_ga2.txt"
+  }
+]
