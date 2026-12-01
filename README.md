@@ -6,69 +6,146 @@ Research proposal: [`docs/research-proposal.md`](docs/research-proposal.md)
 
 ## Research Questions
 
-- **RQ1 (E1)**: Under matched parameters, data, and token budget, how do Serial (`norm2(x + a)`) and Parallel (`norm2(x)`) Transformer blocks compare in held-out loss/PPL, throughput (`tokens/s`), peak memory, and wall-clock time?
-- **RQ2 (E2)**: On a trained Serial model, how does sensitivity to severing the same-layer `Attention → MLP` path (`alpha = 0` at a single layer) evolve across training checkpoints and layer depth?
-- **B2 System Control (E3)**: Fixing the Serial model and effective batch size, how do different `(micro_batch_size, grad_accum_steps)` settings trade off throughput and peak GPU memory?
+- **RQ1 (E1)**: Under matched parameters (`29.89M`), data, initial weights, and token budget, how do Serial (`norm2(x + a)`) and Parallel (`norm2(x)`) Transformer blocks compare in held-out loss/PPL, throughput (`tokens/s`), peak memory, and wall-clock time across short (`100M` tokens, 2 seeds) and long (`500M` tokens, ~`16.7 tok/param`) horizons?
+- **RQ2 (E2 + Hybrid-L0-Serial)**: On trained Serial checkpoints, how does sensitivity to scaling the same-layer `Attention → MLP` edge (`m = mlp(norm2(x + α·a))`) evolve across checkpoints, layer depth, and intervention strength `α ∈ [0, 1]`? Does training a hybrid block (`Hybrid-L0-Serial`, only Block 0 serial) isolate the early-training effect?
+- **B2 System Control (E3)**: Fixing the Serial model and effective batch size (`32` sequences = `16,384` tokens/step), how do `(micro_batch_size, grad_accum_steps)` and `use_sdpa` trade off throughput, peak GPU memory, and CUDA operator bottlenecks (`torch.profiler`)?
 
 ## Repository Structure
 
 ```text
 why-wait-transformer/
 ├── README.md
+├── AGENTS.md                     # Workspace rules & frozen scope
 ├── pyproject.toml
 ├── .gitignore
 ├── docs/
 │   └── research-proposal.md      # Research proposal (v0.2)
-├── configs/                      # JSON configs for smoke, E1 (A100), and E3
+├── configs/                      # JSON configs for E0 smoke, E1 (100M/500M/Hybrid), and E3
 ├── src/why_wait/
-│   ├── tokenizer.py              # Self-implemented byte-level BPE tokenizer
-│   ├── model.py                  # RMSNorm, RoPE, Causal MHA, SwiGLU, Serial/Parallel blocks
-│   ├── optimizer.py              # Self-implemented AdamW + cosine LR schedule
-│   ├── data.py                   # Deterministic doc split & resumable token stream
-│   ├── train.py                  # Training loop, grad accum, checkpoint/resume, timing
-│   ├── eval_intervene.py         # E2: Checkpoint × Layer alpha-intervention evaluation
-│   └── profile_bench.py          # E3: Micro-batch / grad-accum benchmark & PyTorch Profiler
-├── tests/                        # Fast CPU unit tests (tokenizer, model, optimizer)
+│   ├── tokenizer.py              # Self-implemented byte-level BPE (inverted index + lazy heap + chunk cache)
+│   ├── model.py                  # RMSNorm, RoPE, Causal MHA, SwiGLU, Serial/Parallel/Hybrid blocks & α-hook
+│   ├── optimizer.py              # Self-implemented decoupled AdamW + cosine LR schedule + grad clip
+│   ├── data.py                   # Deterministic doc split, uint16 packing, SHA-256 & resumable TokenStream
+│   ├── train.py                  # Training loop, grad accum, bit-exact checkpoint/resume, CUDA timing
+│   ├── eval_intervene.py         # E2: Checkpoint × Layer α-intervention evaluation (with α=1 no-op check)
+│   └── profile_bench.py          # E3: Fixed-effective-batch micro-batch benchmark & PyTorch Profiler
+├── tests/                        # 29 fast offline CPU unit tests (tokenizer, model, optimizer, data, runners)
 ├── scripts/
-│   ├── run_smoke.py              # End-to-end E0 smoke test (Colab / local)
-│   └── plot_e2_heatmap.py        # Generate delta_NLL heatmap from E2 CSV
+│   ├── run_smoke.py              # End-to-end E0 smoke test
+│   ├── prepare_data.py           # FineWeb-Edu streaming / local corpus -> doc split -> 8192 BPE -> .bin
+│   ├── extend_train_data.py      # Zero-leakage extension of train.bin to >=520M tokens (frozen BPE & val.bin)
+│   ├── run_e1.py                 # Paired Serial vs Parallel runner with strict parity & SHA-256 checks
+│   ├── run_single.py             # Single-config runner (used for Hybrid-L0-Serial with shared_init.pt)
+│   ├── run_e2.py                 # E2 intervention CSV & heatmap runner (supports multi-ckpt & single-ckpt sweep)
+│   ├── run_e3.py                 # E3 system control runner (supports --use-sdpa and --variants)
+│   ├── plot_e2_heatmap.py        # Single-CSV E2 heatmap plotter
+│   └── plot_paper_figures.py     # Generates the 4 final 300 DPI publication figures under results/figures/
+├── slurm/                        # Reproducible Slurm sbatch scripts (01_prepare_data .. 07_run_500m)
 ├── notebooks/
-│   └── colab_smoke_entry.ipynb   # Colab Pro entry point
-├── results/                      # Lightweight CSVs, plots, run manifests
+│   └── colab_smoke_entry.ipynb   # Thin Colab Pro launcher for E0 smoke test
+├── results/                      # Committed lightweight JSON manifests, JSONL metrics, CSVs, profiler tables, PNGs
 └── report/                       # Poster and 6-page final report sources
-```
-
-## Quick Start (Local / Colab)
-
-```bash
-# 1. Install in editable mode
-pip install -e ".[dev]"
-
-# 2. Run CPU unit tests (no large downloads required)
-pytest -v
-
-# 3. Run E0 end-to-end smoke test (train Serial & Parallel, resume check, E2 CSV + heatmap, E3 micro-batch bench)
-python scripts/run_smoke.py --out-dir results/smoke_run
 ```
 
 ## Current Status
 
 - [x] Research proposal finalized (`docs/research-proposal.md`)
-- [x] Repository skeleton & self-implemented core modules (`src/why_wait/`)
-- [x] E0 Colab Pro smoke test verified with real logs (`results/smoke_run/`)
-- [ ] A100 pilot & frozen formal config
-- [ ] E1–E3 formal experiments
+- [x] 100% self-implemented core modules & 29 offline unit tests (`src/why_wait/`, `tests/`)
+- [x] E0 Colab Pro (`Tesla T4`) GPU smoke test verified (`results/smoke_run/`, bit-exact resume diff `0.0`)
+- [x] FineWeb-Edu 100M & 500M zero-leakage datasets prepared with self-implemented 8,192 BPE
+- [x] Formal E1 (100M × 2 seeds, Hybrid-L0-Serial, 500M crossover), E2 (10 ckpt × 8 layers + 8-point `α` sweep), and E3 (4-point Pareto + SDPA + Profiler) completed on `A100-PCIE-40GB`
+- [x] Final 4 publication-grade 300 DPI figures generated (`results/figures/`)
+- [ ] Poster (due 2026-12-17 17:00) & 6-page Final Report (due 2026-12-25 23:59)
 
-## E0 Verified GPU Smoke Test (2026-11-30)
+---
 
-- **Environment**: Google Colab Pro (`Tesla T4`), Python `3.13.16`, PyTorch `2.14.1+cu130`, `BF16 supported: True`
-- **Repro Commands**:
-  ```bash
-  pytest -v
-  python scripts/run_smoke.py --out-dir results/smoke_run
-  ```
-- **Results** (`6 passed` unit tests; E0 smoke wall time: `7.70s`):
-  - **Serial** (`464,128` params): `val_nll` `6.1851 → 4.2119` (PPL `67.49`), `19,824 tok/s`, peak alloc `32.00 MB`
-  - **Parallel** (`464,128` params): `val_nll` `6.1791 → 3.9790` (PPL `53.46`), `20,887 tok/s`, peak alloc `31.75 MB`
-  - **Checkpoint Resume Consistency**: `|val_nll_resumed - val_nll_full| = 0.0` (bit-exact match from `step 6 → 12`)
-  - **E2 & E3 Artifacts**: `results/smoke_run/e2_smoke.csv`, `results/smoke_run/e2_smoke_heatmap.png`, `results/smoke_run/e3_bench/e3_system_bench.json` (`mb4_ga2`: `20,944 tok/s` / `32.00 MB` vs. `mb8_ga1`: `24,774 tok/s` / `36.22 MB`), and `profile_mb*.txt`
+## Summary of Verified Formal Results (`NVIDIA A100-PCIE-40GB`, BF16)
+
+All formal E1–E3 models share exact architecture (`vocab=8192, ctx=512, d_model=512, n_layers=8, n_heads=8, d_ff=1408, tie_embeddings=True`, **`29,893,120` parameters**) and `lr=6e-4 → 6e-5`, `wd=0.1`. Validation NLL in E1 (`32×16×512`) and E2 (`16×32×512`) is evaluated on the exact same fixed `262,144`-token validation prefix for paired comparison.
+
+### E1: Serial vs. Parallel & Hybrid-L0-Serial
+
+| Recipe / Horizon | Schedule (`warmup` / `steps`) | Seeds | Serial Val NLL / PPL | Parallel Val NLL / PPL | Hybrid-L0 Val NLL / PPL | Gap (`P − S`) | Throughput (`S / P`) | Peak Alloc (`S / P`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **100M tokens** (`~3.3 tok/param`) | `150 / 3,052` | `42` | `3.7252 / 41.48` | `3.6755 / 39.47` | `3.6841 / 39.81` (`n=1`) | `-0.0498` | `142.6k / 144.1k` | `8,935 / 8,680 MiB` |
+| **100M tokens** (`~3.3 tok/param`) | `150 / 3,052` | `123` | `3.7155 / 41.08` | `3.6815 / 39.71` | — | `-0.0339` | `142.8k / 144.3k` | `8,935 / 8,680 MiB` |
+| **100M 2-seed Mean** | `150 / 3,052` | `n=2` | **`3.7204 / 41.28`** | **`3.6785 / 39.59`** | — | **`-0.0419`** | `142.7k / 144.2k` (`+1.0%`) | `8,935 / 8,680 MiB` |
+| **500M tokens** (`~16.7 tok/param`) | `300 / 15,259` | `42` (`n=1`) | **`3.1764 / 23.96`** | **`3.2179 / 24.98`** | — | **`+0.0415`** (Serial wins) | `132.8k / 136.0k` (`~1.05h`/branch) | `8,935 / 8,679 MiB` |
+
+- **Key E1 dynamics**: Under the 100M recipe, Parallel leads by `-0.541` NLL at step 250 (`8.2M` tokens) and Serial closes `92.3%` of the gap by `100M` (`-0.042`). Keeping **only Block 0 serial** (`Hybrid-L0-Serial`) reproduces **`86.6%`** of Serial's early step-250 lag (`+0.465` vs `+0.537`) before catching Parallel by step 1000 (`3.6841` final). Under the 500M recipe (`warmup=300`, sustained high LR), Serial crosses over Parallel between `16.4M` (`-0.164`) and `32.8M` (`+0.059`) tokens and maintains a `+0.0415` NLL lead through `500M` tokens.
+
+### E2: Single-Layer `α` Intervention on Serial Checkpoints (`n=2` seeds)
+
+- **Block 0 phase transition & cliff**: At `α=0.0`, Block 0 `ΔNLL` jumps from `+0.004` (step 50) to `+0.538` (step 150) and `+0.995` (step 3052; `+0.9970 / +0.9937`). Across the 8-point `α` sweep at step 3052, Block 0 drops sharply from `+0.995` (`α=0.0`) → `+0.281` (`α=0.05`) → `+0.105` (`α=0.10`) → `+0.0028` (`α=0.50`).
+- **Blocks 1–7 U-shaped profile** (step 3052, `α=0.0`, 2-seed mean): `Block 1 (+0.133)` > `Blocks 2–5 (+0.013–0.016)` < `Block 6 (+0.025)` < `Block 7 (+0.044)`.
+
+### E3: B2 System Control (Fixed Effective Batch = `32` seqs) & PyTorch Profiler
+
+| Variant | Attention | Micro × Accum | Throughput (`tok/s`) | Speedup vs `4×8` | Peak Alloc VRAM | Top Self CUDA Ops |
+| :--- | :---: | :---: | ---: | :---: | ---: | :--- |
+| `mb4_ga8` | Eager | `4 × 8` | `57,674` | `1.00×` | `1,585.9 MiB` | `aten::copy_`, `aten::mul`, `aten::mm` (`2,736` calls) |
+| `mb8_ga4` | Eager | `8 × 4` | `96,740` | `1.68×` | `2,638.0 MiB` | `aten::copy_`, `aten::mul`, `aten::mm` |
+| **`mb16_ga2` (Pareto knee)** | Eager | `16 × 2` | **`135,514`** | **`2.35×`** | **`4,686.0 MiB`** | `aten::copy_` (`24.0%`), `aten::mul` (`20.5%`), `aten::mm` (`16.9%`, `684` calls) |
+| `mb32_ga1` | Eager | `32 × 1` | `137,027` | `2.38×` | `8,702.4 MiB` | `+1.1%` throughput vs knee at `+85.7%` VRAM |
+| **`mb16_ga2 + SDPA`** | SDPA | `16 × 2` | **`205,078`** | **`3.56×` (`+51.3%` vs Eager)** | **`3,207.4 MiB` (`-31.6%`)** | **`aten::mm` (`26.5%`)**, `aten::mul` (`20.7%`), `aten::copy_` (`16.8%`) |
+
+### Data & Artifact Provenance
+
+- **Corpus**: `HuggingFaceFW/fineweb-edu` (`sample-10BT`, split `train`), document-level split (`seed=42`, `val_ratio=0.02`), self-implemented `8,192`-vocab `ByteBPETokenizer` trained on `2,000,000` train-only chars.
+- **100M Dataset (`prepared_fineweb_100m`)**: `129,302,505` train tokens (`sha256: 7ba092d2cc10daee2824d4e6299fae5e289f7db43a6f74d7a743783ae97cdffb`), `2,717,829` val tokens (`sha256: e19037bbc0e8da8d5fcd9700d6585732821835f6386ca71d2f8f1915ee86e374`).
+- **500M Dataset (`prepared_fineweb_500m`)**: Zero-leakage extension reusing exact 100M train prefix + frozen `bpe.json` + verbatim `val.bin` (`520,000,060` train tokens, `sha256: 005e70d7dbd5d5c91b500f06d7c920a56908fc52923ac79ef4cd90e6c8b13942`).
+
+---
+
+## Quick Start & Full Reproduction
+
+### 1. Install & Run Unit Tests (Local CPU)
+
+```bash
+uv venv && uv pip install -e ".[dev]"
+.venv/bin/pytest -v   # 29 passed
+```
+
+### 2. Regenerate All 4 Publication Figures from Committed Logs (No GPU Needed)
+
+```bash
+.venv/bin/python scripts/plot_paper_figures.py
+# Outputs under results/figures/ (300 DPI):
+#   fig1_e1_100m_and_hybrid.png
+#   fig2_e1_500m_crossover.png
+#   fig3_e2_sensitivity_and_alpha_cliff.png
+#   fig4_e3_pareto_sdpa_profiler.png
+```
+
+### 3. E0 End-to-End Smoke Test (Local CPU or Colab Pro GPU)
+
+```bash
+python scripts/run_smoke.py --out-dir results/smoke_run
+```
+
+Verified on Colab Pro (`Tesla T4`, Python `3.13.16`, PyTorch `2.14.1+cu130`, `BF16 supported: True`, wall time `7.70s`): `|val_nll_resumed - val_nll_full| = 0.0` (bit-exact checkpoint resume from step 6 → 12).
+
+### 4. Full A100 Formal Experiment Reproduction (CLI / Slurm)
+
+```bash
+# 1. Prepare 100M FineWeb-Edu subset + self-implemented 8192 BPE (0 GPU; see slurm/01_prepare_data.sbatch)
+python scripts/prepare_data.py --max-chars 500000000 --val-ratio 0.02 --seed 42 --vocab-size 8192 --out-dir data/prepared_fineweb_100m
+
+# 2. Formal E1 (100M, seed=42), E2 (10 ckpts x 8 layers), and E3 (4-point eager) (see slurm/03_run_e1_e2_e3_a100.sbatch)
+python scripts/run_e1.py --data-dir data/prepared_fineweb_100m --out-dir results/e1_a100_seed42
+python scripts/run_e2.py --serial-run-dir results/e1_a100_seed42/serial --data-dir data/prepared_fineweb_100m --out-dir results/e2_a100_seed42 --alphas 0.0 0.5 --batch-size 16 --max-batches 32
+python scripts/run_e3.py --data-dir data/prepared_fineweb_100m --out-dir results/e3_a100_seed42 --init-weights results/e1_a100_seed42/shared_init.pt
+
+# 3. Seed 123 replication (see slurm/04_run_seed123_a100.sbatch)
+python scripts/run_e1.py --data-dir data/prepared_fineweb_100m --serial-cfg configs/e1_serial_a100_seed123.json --parallel-cfg configs/e1_parallel_a100_seed123.json --out-dir results/e1_a100_seed123
+python scripts/run_e2.py --serial-run-dir results/e1_a100_seed123/serial --data-dir data/prepared_fineweb_100m --out-dir results/e2_a100_seed123 --alphas 0.0 0.5 --batch-size 16 --max-batches 32
+
+# 4. Hybrid-L0-Serial, 8-point alpha sweep, and E3 SDPA control (see slurm/05_run_hybrid_alpha_sdpa_a100.sbatch)
+python scripts/run_single.py --cfg configs/e1_hybrid_l0_a100.json --data-dir data/prepared_fineweb_100m --out-dir results/e1_hybrid_l0_a100_seed42 --init-weights results/e1_a100_seed42/shared_init.pt
+python scripts/run_e2.py --checkpoints results/e1_a100_seed42/serial/checkpoints/step_003052.pt --data-dir data/prepared_fineweb_100m --out-dir results/e2_alpha_sweep_seed42 --alphas 0.0 0.05 0.1 0.2 0.3 0.5 0.75 1.0 --batch-size 16 --max-batches 32 --skip-heatmaps
+python scripts/run_e3.py --data-dir data/prepared_fineweb_100m --out-dir results/e3_a100_sdpa_seed42 --init-weights results/e1_a100_seed42/shared_init.pt --use-sdpa --variants mb16_ga2
+
+# 5. Zero-leakage 500M extension & long-horizon E1 (see slurm/06_extend_data_500m.sbatch & slurm/07_run_500m_a100.sbatch)
+python scripts/extend_train_data.py --base-dir data/prepared_fineweb_100m --out-dir data/prepared_fineweb_500m --target-train-tokens 520000000
+python scripts/run_e1.py --data-dir data/prepared_fineweb_500m --serial-cfg configs/e1_serial_500m_a100.json --parallel-cfg configs/e1_parallel_500m_a100.json --out-dir results/e1_500m_a100_seed42 --init-weights results/e1_a100_seed42/shared_init.pt
+```
