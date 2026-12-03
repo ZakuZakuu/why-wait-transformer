@@ -63,16 +63,19 @@ why-wait-transformer/
 
 All formal E1–E3 models share exact architecture (`vocab=8192, ctx=512, d_model=512, n_layers=8, n_heads=8, d_ff=1408, tie_embeddings=True`, **`29,893,120` parameters**) and `lr=6e-4 → 6e-5`, `wd=0.1`. Validation NLL in E1 (`32×16×512`) and E2 (`16×32×512`) is evaluated on the exact same fixed `262,144`-token validation prefix for paired comparison.
 
-### E1: Serial vs. Parallel & Hybrid-L0-Serial
+### E1: Serial vs. Parallel, Hybrid-L0-Serial, Warmup Ablation & 500M Replication
 
-| Recipe / Horizon | Schedule (`warmup` / `steps`) | Seeds | Serial Val NLL / PPL | Parallel Val NLL / PPL | Hybrid-L0 Val NLL / PPL | Gap (`P − S`) | Throughput (`S / P`) | Peak Alloc (`S / P`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **100M tokens** (`~3.3 tok/param`) | `150 / 3,052` | `42` | `3.7252 / 41.48` | `3.6755 / 39.47` | `3.6841 / 39.81` (`n=1`) | `-0.0498` | `142.6k / 144.1k` | `8,935 / 8,680 MiB` |
-| **100M tokens** (`~3.3 tok/param`) | `150 / 3,052` | `123` | `3.7155 / 41.08` | `3.6815 / 39.71` | — | `-0.0339` | `142.8k / 144.3k` | `8,935 / 8,680 MiB` |
-| **100M 2-seed Mean** | `150 / 3,052` | `n=2` | **`3.7204 / 41.28`** | **`3.6785 / 39.59`** | — | **`-0.0419`** | `142.7k / 144.2k` (`+1.0%`) | `8,935 / 8,680 MiB` |
-| **500M tokens** (`~16.7 tok/param`) | `300 / 15,259` | `42` (`n=1`) | **`3.1764 / 23.96`** | **`3.2179 / 24.98`** | — | **`+0.0415`** (Serial wins) | `132.8k / 136.0k` (`~1.05h`/branch) | `8,935 / 8,679 MiB` |
+| Recipe / Horizon | Schedule (`warmup` / `steps`) | Seeds | Serial Val NLL / PPL (262k prefix) | Parallel Val NLL / PPL (262k prefix) | Gap (`P − S`, prefix) | Full 2.72M Val (`S / P`) | Throughput (`S / P`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **100M (`warmup=150`)** | `150 / 3,052` | `42, 123` (`n=2`) | `3.7204 / 41.28` | `3.6785 / 39.59` | `-0.0419` (Parallel) | `3.7232 / 3.6804` | `142.7k / 144.2k` |
+| **100M Hybrid-L0-Serial** | `150 / 3,052` | `42` (`n=1`) | `3.6841 / 39.81` (Hybrid) | — | `-0.0411` vs Serial | `3.6880` (Hybrid) | `144.1k` |
+| **100M (`warmup=300`)** | `300 / 3,052` | `42` (`n=1`) | **`3.6322 / 37.79`** | `3.6716 / 39.32` | **`+0.0395` (Serial wins)** | — | `142.6k / 144.1k` |
+| **500M (`warmup=300`)** | `300 / 15,259` | `42` | **`3.1764 / 23.96`** | `3.2179 / 24.98` | **`+0.0415` (Serial wins)** | `3.1824 / 3.2234` | `132.8k / 136.0k` |
+| **500M (`warmup=300`)** | `300 / 15,259` | `123` | **`3.1803 / 24.05`** | `3.2310 / 25.31` | **`+0.0507` (Serial wins)** | `3.1865 / 3.2328` | `133k / 136k` |
+| **500M 2-seed Mean** | `300 / 15,259` | `n=2` | **`3.1784 / 24.01`** | `3.2245 / 25.14` | **`+0.0461` (Serial wins)** | **`3.1845 / 3.2281`** | `~1.05h`/branch |
 
-- **Key E1 dynamics**: Under the 100M recipe, Parallel leads by `-0.541` NLL at step 250 (`8.2M` tokens) and Serial closes `92.3%` of the gap by `100M` (`-0.042`). Keeping **only Block 0 serial** (`Hybrid-L0-Serial`) reproduces **`86.6%`** of Serial's early step-250 lag (`+0.465` vs `+0.537`) before catching Parallel by step 1000 (`3.6841` final). Under the 500M recipe (`warmup=300`, sustained high LR), Serial crosses over Parallel between `16.4M` (`-0.164`) and `32.8M` (`+0.059`) tokens and maintains a `+0.0415` NLL lead through `500M` tokens.
+- **Key E1 causal isolation**: Under `warmup=150` (100M, `n=2`), Parallel leads early (`-0.541` at step 250) and finishes `-0.0419` ahead, while `Hybrid-L0-Serial` reproduces `86.6%` of Serial's early lag at step 250 before catching Parallel (`3.6841`). Increasing **only** `warmup_steps: 150 → 300` at 100M barely moves Parallel (`-0.0039` NLL) but dramatically improves Serial by **`-0.0930` NLL** (`3.7252 → 3.6322`), flipping 100M to a **`+0.0395` Serial win**. On 500M tokens (`n=2`), Serial crosses over Parallel between `16.4M` and `32.8M` tokens on **both seeds** and maintains a **`+0.0461` NLL** lead (`+0.0437` on full `2.72M` val, PPL `24.16` vs `25.23`).
+- **Full-Val 2.72M & Disjoint 2.44M Tail Audit** (`results/full_val_audit/full_val_summary.json`): All 9 final checkpoints preserve 100% identical rankings across the `262k` prefix, the completely disjoint `2.44M` tail, and the full `2.72M` validation stream (within `~0.003–0.006` NLL). Block 0's `α` cliff replicates identically on the `2.44M` disjoint tail (`+1.0078` at `α=0.0`, `+0.1086` at `α=0.1`, `+0.0028` at `α=0.5`).
 
 ### E2: Single-Layer `α` Intervention on Serial Checkpoints (`n=2` seeds)
 

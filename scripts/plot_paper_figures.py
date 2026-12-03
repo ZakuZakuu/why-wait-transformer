@@ -28,6 +28,7 @@ PURPLE = "#8E4D90"
 SERIAL_STYLE = {"color": BLUE, "linestyle": "-", "marker": "o"}
 PARALLEL_STYLE = {"color": ORANGE, "linestyle": "--", "marker": "s"}
 HYBRID_STYLE = {"color": GREEN, "linestyle": "-.", "marker": "D"}
+WARMUP_STYLE = {"color": PURPLE, "linestyle": "-", "marker": "^"}
 INK = "#202B36"
 MUTED = "#526171"
 GRID = "#DAE0E6"
@@ -74,10 +75,9 @@ def load_e1_run(directory, checkpoints=None):
     return grid, [row["val_nll"] for row in rows], final.get("val_ppl", math.exp(final["val_nll"]))
 
 
-def load_e1(dirs):
+def load_e1(dirs, grid=None):
     curves = {"serial": [], "parallel": []}
     perplexities = {"serial": [], "parallel": []}
-    grid = None
     for directory in dirs:
         for variant in curves:
             grid, curve, ppl = load_e1_run(directory / variant, grid)
@@ -142,58 +142,76 @@ def annotate(ax, text, point, *, location, color, ha="left"):
     )
 
 
-def plot_e1(dirs, hybrid_dir, out):
+def plot_e1(dirs, hybrid_dir, warmup_dir, out):
     grid, serial, parallel, ppl = load_e1(dirs)
     steps, token_counts = np.asarray(grid).T
     tokens = token_counts / 1e6
+    seeds = [
+        json.loads((directory / "serial" / "run_manifest.json").read_text(encoding="utf-8"))["seed"]
+        for directory in dirs
+    ]
     hybrid_manifest = json.loads((hybrid_dir / "run_manifest.json").read_text(encoding="utf-8"))
     seed = hybrid_manifest["seed"]
-    matches = [
-        i for i, directory in enumerate(dirs)
-        if json.loads((directory / "serial" / "run_manifest.json").read_text(encoding="utf-8"))["seed"] == seed
-    ]
-    if len(matches) != 1:
-        raise ValueError(f"Expected one E1 reference pair for Hybrid seed {seed}")
-    seed_index, = matches
+    warmup_manifest = json.loads((warmup_dir / "serial" / "run_manifest.json").read_text(encoding="utf-8"))
+    warmup_seed = warmup_manifest["seed"]
+    for reference_seed in (seed, warmup_seed):
+        if seeds.count(reference_seed) != 1:
+            raise ValueError(f"Expected one E1 reference pair for seed {reference_seed}")
+    seed_index = seeds.index(seed)
+    warmup_index = seeds.index(warmup_seed)
     _, hybrid_curve, hybrid_ppl = load_e1_run(hybrid_dir, grid)
     hybrid = np.asarray([hybrid_curve])
+    _, warmup_serial, warmup_parallel, _ = load_e1([warmup_dir], grid)
 
-    fig, loss_ax, gap_ax = e1_axes("100M", "Early lag and Hybrid recovery")
+    fig, loss_ax, gap_ax = e1_axes("100M", "Hybrid recovery and warmup reversal")
     draw_loss(
         loss_ax, tokens,
         (
             ("Serial", serial, ppl["serial"], SERIAL_STYLE),
             ("Parallel", parallel, ppl["parallel"], PARALLEL_STYLE),
-            ("Hybrid-L0-Serial", hybrid, hybrid_ppl, HYBRID_STYLE),
+            (f"Hybrid-L0-Serial (seed {seed})", hybrid, hybrid_ppl, HYBRID_STYLE),
         ),
-        80, [80, 85, 90, 95, 100], "Final NLL / PPL",
+        80, [80, 85, 90, 95, 100],
+        f"150-step warmup · Final NLL / PPL\nSerial / Parallel · {len(dirs)} seeds, mean + min–max",
     )
     gaps = parallel - serial
     hybrid_gap = hybrid - serial[seed_index]
-    plot_curve(gap_ax, tokens, gaps, label=f"Parallel − Serial ({len(dirs)} seeds)", **PARALLEL_STYLE)
-    plot_curve(gap_ax, tokens, hybrid_gap, label=f"Hybrid-L0 − Serial (seed {seed})", **HYBRID_STYLE)
+    warmup_gap = warmup_parallel - warmup_serial
+    plot_curve(gap_ax, tokens, gaps, label=f"Parallel − Serial · warmup 150 ({len(dirs)} seeds)", **PARALLEL_STYLE)
+    plot_curve(gap_ax, tokens, warmup_gap, label=f"Parallel − Serial · warmup 300 (seed {warmup_seed})", **WARMUP_STYLE)
+    plot_curve(gap_ax, tokens, hybrid_gap, label=f"Hybrid-L0 − Serial · warmup 150 (seed {seed})", **HYBRID_STYLE)
     gap_ax.set_ylabel("Validation NLL gap")
-    gap_ax.set_ylim(top=0.12)
+    gap_ax.set_ylim(top=0.47)
     gap_ax.legend(loc="upper right")
     early = steps.tolist().index(250)
     caught_up = steps.tolist().index(1000)
     lag_share = 100 * (1 - hybrid_gap[0, early] / gaps[seed_index, early])
     annotate(
         gap_ax, f"Step 250 · seed {seed}\nSerial Block 0 reproduces\n{lag_share:.1f}% of Serial’s lag",
-        (tokens[early], hybrid_gap[0, early]), location=(0.20, 0.91), color=GREEN,
+        (tokens[early], hybrid_gap[0, early]), location=(0.06, 0.76), color=GREEN,
     )
     annotate(
         gap_ax, f"Step 1000\nHybrid catches Parallel\n({hybrid[0, caught_up] - parallel[seed_index, caught_up]:+.3f} NLL, seed {seed})",
-        (tokens[caught_up], hybrid_gap[0, caught_up]), location=(0.53, 0.52), color=GREEN,
+        (tokens[caught_up], hybrid_gap[0, caught_up]), location=(0.42, 0.30), color=GREEN,
+    )
+    serial_change = warmup_serial[0, -1] - serial[warmup_index, -1]
+    parallel_change = warmup_parallel[0, -1] - parallel[warmup_index, -1]
+    final_gap = warmup_gap[0, -1]
+    annotate(
+        gap_ax,
+        f"Warmup 150 → 300 flips the winner (seed {warmup_seed})\n"
+        f"Serial leads by ≈{round(final_gap, 2):+.3f} NLL at {tokens[-1]:.0f}M\n"
+        f"Final NLL change · Serial {serial_change:+.3f}, Parallel {parallel_change:+.3f}",
+        (tokens[-1], final_gap), location=(0.96, 0.72), color=PURPLE, ha="right",
     )
     return save(fig, out / "fig1_e1_100m_and_hybrid.png")
 
 
-def plot_e1_long(directory, out):
-    grid, serial, parallel, ppl = load_e1([directory])
+def plot_e1_long(dirs, out):
+    grid, serial, parallel, ppl = load_e1(dirs)
     steps, token_counts = np.asarray(grid).T
     tokens = token_counts / 1e6
-    seed = json.loads((directory / "serial" / "run_manifest.json").read_text(encoding="utf-8"))["seed"]
+    band_label = f"{len(dirs)} seeds · mean + min–max" if len(dirs) > 1 else "Single seed"
     fig, loss_ax, gap_ax = e1_axes("500M", "Crossover and sustained Serial lead")
     draw_loss(
         loss_ax, tokens,
@@ -201,28 +219,30 @@ def plot_e1_long(directory, out):
             ("Serial", serial, ppl["serial"], SERIAL_STYLE),
             ("Parallel", parallel, ppl["parallel"], PARALLEL_STYLE),
         ),
-        200, [200, 300, 400, 500], f"Final NLL / PPL · seed {seed}",
+        200, [200, 300, 400, 500], f"Final NLL / PPL\n{band_label}",
     )
     gaps = parallel - serial
-    gap = gaps[0]
+    gap = gaps.mean(axis=0)
     before = steps.tolist().index(500)
     after = steps.tolist().index(1000)
     gap_ax.axvspan(tokens[before], tokens[after], color=ORANGE, alpha=0.14, linewidth=0)
-    plot_curve(gap_ax, tokens, gaps, **PARALLEL_STYLE)
-    gap_ax.set(ylabel="Parallel − Serial validation NLL", xlim=(-10, 512), ylim=(-0.196, 0.105))
+    plot_curve(gap_ax, tokens, gaps, label=band_label, **PARALLEL_STYLE)
+    gap_ax.set(ylabel="Parallel − Serial validation NLL", xlim=(-10, 512))
+    gap_ax.set_ylim(bottom=min(gaps.min() - 0.04, -0.2), top=max(gaps.max() + 0.08, 0.16))
+    gap_ax.legend(loc="upper left")
     gap_ax.text(0.98, -0.009, "Equal NLL (zero)", transform=gap_ax.get_yaxis_transform(),
                 ha="right", va="top", fontsize=9, color=MUTED)
     annotate(
-        gap_ax, f"{tokens[before]:.1f}M  ({gap[before]:+.3f})",
-        (tokens[before], gap[before]), location=(0.145, 0.13), color=ORANGE,
+        gap_ax, f"Crossover window · {tokens[before]:.1f}M → {tokens[after]:.1f}M",
+        (tokens[before], gap[before]), location=(0.17, 0.15), color=ORANGE,
     )
     annotate(
-        gap_ax, f"{tokens[after]:.1f}M  ({gap[after]:+.3f})",
-        (tokens[after], gap[after]), location=(0.20, 0.91), color=ORANGE,
+        gap_ax, f"Mean gap {gap[before]:+.3f} → {gap[after]:+.3f}",
+        (tokens[after], gap[after]), location=(0.24, 0.41), color=ORANGE,
     )
     annotate(
-        gap_ax, f"Serial leads by {gap[-1]:+.4f} NLL\nat {tokens[-1]:.0f}M tokens",
-        (tokens[-1], gap[-1]), location=(0.94, 0.90), color=ORANGE, ha="right",
+        gap_ax, f"Serial stays ahead after crossover\n{gap[-1]:+.4f} NLL at {tokens[-1]:.0f}M",
+        (tokens[-1], gap[-1]), location=(0.93, 0.85), color=ORANGE, ha="right",
     )
     return save(fig, out / "fig2_e1_500m_crossover.png")
 
@@ -434,7 +454,9 @@ def main():
     parser.add_argument("--e1-dirs", nargs="+", type=Path,
                         default=[RESULTS / f"e1_a100_seed{seed}" for seed in (42, 123)])
     parser.add_argument("--hybrid-dir", type=Path, default=RESULTS / "e1_hybrid_l0_a100_seed42")
-    parser.add_argument("--e1-long-dir", type=Path, default=RESULTS / "e1_500m_a100_seed42")
+    parser.add_argument("--e1-w300-dir", type=Path, default=RESULTS / "e1_w300_a100_seed42")
+    parser.add_argument("--e1-500m-dirs", "--e1-long-dir", nargs="+", type=Path,
+                        default=[RESULTS / f"e1_500m_a100_seed{seed}" for seed in (42, 123)])
     parser.add_argument("--e2-dirs", nargs="+", type=Path,
                         default=[RESULTS / f"e2_a100_seed{seed}" for seed in (42, 123)])
     parser.add_argument("--sweep-dirs", nargs="+", type=Path,
@@ -447,8 +469,8 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     with plt.rc_context(STYLE):
         for plot, inputs in (
-            (plot_e1, (args.e1_dirs, args.hybrid_dir)),
-            (plot_e1_long, (args.e1_long_dir,)),
+            (plot_e1, (args.e1_dirs, args.hybrid_dir, args.e1_w300_dir)),
+            (plot_e1_long, (args.e1_500m_dirs,)),
             (plot_e2, (args.e2_dirs, args.sweep_dirs)),
             (plot_e3, (args.e3_dir, args.sdpa_dir)),
         ):
