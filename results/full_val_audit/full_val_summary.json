@@ -1,0 +1,220 @@
+{
+  "val_bin": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_100m/val.bin",
+  "prefix_tokens": 262144,
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "bf16",
+  "checkpoints": [
+    {
+      "label": "100m_s42_serial",
+      "path": "results/e1_a100_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.7252415269613266,
+          "ppl": 41.481250375373314
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.7275314715084615,
+          "ppl": 41.576348982189934
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.727309416279648,
+          "ppl": 41.56711776146181
+        }
+      }
+    },
+    {
+      "label": "100m_s42_parallel",
+      "path": "results/e1_a100_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6754532009363174,
+          "ppl": 39.46653907723803
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6783832463642097,
+          "ppl": 39.58234740859913
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.6780991207469595,
+          "ppl": 39.57110264724748
+        }
+      }
+    },
+    {
+      "label": "100m_s42_hybrid_l0",
+      "path": "results/e1_hybrid_l0_a100_seed42/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6841232925653458,
+          "ppl": 39.81020524309878
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.688387561964509,
+          "ppl": 39.980329152387284
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.687974057053075,
+          "ppl": 39.963800507495456
+        }
+      }
+    },
+    {
+      "label": "100m_s123_serial",
+      "path": "results/e1_a100_seed123/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.715458646416664,
+          "ppl": 41.07742277736365
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.7193947686444995,
+          "ppl": 41.23942715958286
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.7190130840648306,
+          "ppl": 41.22368970972369
+        }
+      }
+    },
+    {
+      "label": "100m_s123_parallel",
+      "path": "results/e1_a100_seed123/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.681516319513321,
+          "ppl": 39.70655627457087
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.682877934219053,
+          "ppl": 39.76065813009065
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.682745898853649,
+          "ppl": 39.755408663630966
+        }
+      }
+    },
+    {
+      "label": "500m_s42_serial",
+      "path": "results/e1_500m_a100_seed42/serial/checkpoints/step_015259.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.17643178999424,
+          "ppl": 23.96110258662644
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.18308985953363,
+          "ppl": 24.121169551066618
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.182444228547992,
+          "ppl": 24.10560120283942
+        }
+      }
+    },
+    {
+      "label": "500m_s42_parallel",
+      "path": "results/e1_500m_a100_seed42/parallel/checkpoints/step_015259.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.2179063856601715,
+          "ppl": 24.975775763658703
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.223958393071322,
+          "ppl": 25.127387659082437
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.2233715317466043,
+          "ppl": 25.11264569324204
+        }
+      }
+    }
+  ],
+  "alpha_check": {
+    "path": "results/e1_a100_seed42/serial/checkpoints/step_003052.pt",
+    "layer": 0,
+    "slices": {
+      "prefix": {
+        "tokens_evaluated": 262144,
+        "alphas": [
+          {
+            "alpha": 0.0,
+            "baseline_nll": 3.7252415269613266,
+            "intervened_nll": 4.722196459770203,
+            "delta_nll": 0.996954932808876
+          },
+          {
+            "alpha": 0.1,
+            "baseline_nll": 3.7252415269613266,
+            "intervened_nll": 3.8294136971235275,
+            "delta_nll": 0.10417217016220093
+          },
+          {
+            "alpha": 0.5,
+            "baseline_nll": 3.7252415269613266,
+            "intervened_nll": 3.727764129638672,
+            "delta_nll": 0.002522602677345276
+          },
+          {
+            "alpha": 1.0,
+            "baseline_nll": 3.7252415269613266,
+            "intervened_nll": 3.7252415269613266,
+            "delta_nll": 0.0
+          }
+        ]
+      },
+      "disjoint_tail": {
+        "tokens_evaluated": 2441216,
+        "alphas": [
+          {
+            "alpha": 0.0,
+            "baseline_nll": 3.7275314715084615,
+            "intervened_nll": 4.735355937240908,
+            "delta_nll": 1.0078244657324467
+          },
+          {
+            "alpha": 0.1,
+            "baseline_nll": 3.7275314715084615,
+            "intervened_nll": 3.8361576083522513,
+            "delta_nll": 0.10862613684378974
+          },
+          {
+            "alpha": 0.5,
+            "baseline_nll": 3.7275314715084615,
+            "intervened_nll": 3.730305201255235,
+            "delta_nll": 0.00277372974677359
+          },
+          {
+            "alpha": 1.0,
+            "baseline_nll": 3.7275314715084615,
+            "intervened_nll": 3.7275314715084615,
+            "delta_nll": 0.0
+          }
+        ]
+      }
+    }
+  }
+}
