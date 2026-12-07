@@ -60,6 +60,8 @@ def evaluate_nll(
     precision: str = "bf16",
     max_batches: Optional[int] = None,
     layer_alphas: Optional[Dict[int, float]] = None,
+    *,
+    layer_attn_permutations: Optional[Dict[int, torch.Tensor]] = None,
 ) -> float:
     """Compute exact token-weighted mean NLL on a fixed validation sequence."""
     model.eval()
@@ -72,10 +74,13 @@ def evaluate_nll(
     total_nll = 0.0
     total_tokens = 0
     ctx = resolve_autocast(device, precision)
+    intervention: Dict[str, Any] = {"layer_alphas": layer_alphas}
+    if layer_attn_permutations is not None:
+        intervention["layer_attn_permutations"] = layer_attn_permutations
     for _ in range(n_batches):
         x, y = stream.next_batch(device)
         with ctx:
-            _, loss = model(x, targets=y, layer_alphas=layer_alphas)
+            _, loss = model(x, targets=y, **intervention)
         assert loss is not None
         ntok = y.numel()
         total_nll += float(loss.item()) * ntok

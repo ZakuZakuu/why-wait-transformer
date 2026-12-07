@@ -90,11 +90,16 @@ class CausalSelfAttention(nn.Module):
         self.wo = nn.Linear(cfg.d_model, cfg.d_model, bias=False)
 
     def forward(self, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
-        bsz, seq_len, d_model = x.shape
+        bsz, seq_len, _ = x.shape
         q = self.wq(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.wk(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         v = self.wv(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
+        return self.wo(self.attend(q, k, v, cos, sin))
 
+    def attend(
+        self, q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor
+    ) -> torch.Tensor:
+        """Apply causal attention to projected heads, before the output projection."""
         q = apply_rotary_emb(q, cos, sin)
         k = apply_rotary_emb(k, cos, sin)
 
@@ -103,16 +108,16 @@ class CausalSelfAttention(nn.Module):
         else:
             scale = 1.0 / math.sqrt(self.head_dim)
             scores = torch.matmul(q, k.transpose(-2, -1)) * scale
+            seq_len = q.size(-2)
             mask = torch.triu(
-                torch.ones((seq_len, seq_len), device=x.device, dtype=torch.bool),
+                torch.ones((seq_len, seq_len), device=q.device, dtype=torch.bool),
                 diagonal=1,
             )
             scores = scores.masked_fill(mask, float("-inf"))
             attn = F.softmax(scores.float(), dim=-1).to(v.dtype)
             y = torch.matmul(attn, v)
 
-        y = y.transpose(1, 2).contiguous().view(bsz, seq_len, d_model)
-        return self.wo(y)
+        return y.transpose(1, 2).contiguous().flatten(-2)
 
 
 class SwiGLU(nn.Module):
@@ -143,10 +148,16 @@ class TransformerBlock(nn.Module):
         cos: torch.Tensor,
         sin: torch.Tensor,
         intervene_alpha: Optional[float] = None,
+        *,
+        intervene_attn_permutation: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         a = self.attention(self.norm1(x), cos, sin)
 
-        if intervene_alpha is None:
+        if intervene_attn_permutation is not None:
+            if intervene_alpha is not None:
+                raise ValueError("Attention resampling and alpha cannot target the same layer.")
+            m = self.mlp(self.norm2(x + a.index_select(0, intervene_attn_permutation)))
+        elif intervene_alpha is None:
             # Clean production paths: avoid 0 * a pseudo-dependency in parallel mode
             if self.parallel:
                 m = self.mlp(self.norm2(x))
@@ -214,6 +225,8 @@ class GPTModel(nn.Module):
         input_ids: torch.Tensor,
         targets: Optional[torch.Tensor] = None,
         layer_alphas: Optional[Dict[int, float]] = None,
+        *,
+        layer_attn_permutations: Optional[Dict[int, torch.Tensor]] = None,
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
         _, seq_len = input_ids.shape
         if seq_len > self.cfg.context_length:
@@ -225,7 +238,11 @@ class GPTModel(nn.Module):
 
         for idx, block in enumerate(self.blocks):
             alpha = None if layer_alphas is None else layer_alphas.get(idx, None)
-            x = block(x, cos, sin, intervene_alpha=alpha)
+            permutation = None if layer_attn_permutations is None else layer_attn_permutations.get(idx)
+            if permutation is None:
+                x = block(x, cos, sin, intervene_alpha=alpha)
+            else:
+                x = block(x, cos, sin, intervene_alpha=alpha, intervene_attn_permutation=permutation)
 
         logits = self.lm_head(self.final_norm(x))
         loss = None

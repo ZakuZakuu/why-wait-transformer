@@ -10,7 +10,7 @@ import torch
 
 from why_wait.data import load_token_bin
 from why_wait.model import GPTModel, ModelConfig
-from why_wait.profile_bench import run_e3_system_benchmark
+from why_wait.profile_bench import FUSION_VARIANTS, run_e3_system_benchmark
 from why_wait.train import set_seed
 
 
@@ -24,9 +24,18 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--precision", choices=("bf16", "fp32"), default="bf16")
     parser.add_argument("--warmup-steps", type=int)
     parser.add_argument("--measure-steps", type=int)
+    parser.add_argument("--latency-warmup", type=int, default=20,
+                        help="Warmup forwards per sequence length in fusion mode (default: 20)")
+    parser.add_argument("--latency-runs", type=int, default=200,
+                        help="Timed forwards per sequence length in fusion mode (default: 200)")
+    parser.add_argument("--fusion-repeats", type=int, default=3,
+                        help="Repeats of the full fusion benchmark in rotated order (default: 3)")
     parser.add_argument("--device", type=torch.device)
     parser.add_argument("--use-sdpa", action="store_true", help="Enable PyTorch SDPA in attention")
-    parser.add_argument("--variants", nargs="+", type=str, help="Run only the named E3 variants")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--variants", nargs="+", type=str, help="Run only the named E3 variants")
+    mode.add_argument("--fusion-benchmark", action="store_true",
+                      help="Compare Serial, Parallel, and both fused modes at mb16_ga2 and batch 1")
     args = parser.parse_args(argv)
 
     try:
@@ -47,6 +56,15 @@ def main(argv: list[str] | None = None) -> None:
             if unknown:
                 raise ValueError(f"Unknown E3 variants: {', '.join(sorted(unknown))}")
             variants = [variant for variant in variants if variant[0] in requested]
+        fusion_options = {}
+        if args.fusion_benchmark:
+            variants = [(name, 16, 2) for name in FUSION_VARIANTS]
+            fusion_options = {
+                "forward_lengths": (128, 512),
+                "latency_warmup": args.latency_warmup,
+                "latency_runs": args.latency_runs,
+                "fusion_repeats": args.fusion_repeats,
+            }
         warmup = args.warmup_steps if args.warmup_steps is not None else int(config["warmup_steps"])
         measure = args.measure_steps if args.measure_steps is not None else int(config["measure_steps"])
         if warmup < 0 or measure < 1:
@@ -63,7 +81,7 @@ def main(argv: list[str] | None = None) -> None:
             model_cfg, state, load_token_bin(args.data_dir / "train.bin"),
             load_token_bin(args.data_dir / "val.bin"), variants, out_dir=args.out_dir,
             warmup_steps=warmup, measure_steps=measure, precision=args.precision, device=args.device,
-            eval_batch_size=eval_batch_size,
+            eval_batch_size=eval_batch_size, **fusion_options,
         )
     except (OSError, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))

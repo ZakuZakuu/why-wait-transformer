@@ -4,16 +4,60 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
+from statistics import median
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import torch
 
 from .data import TokenStream
+from .fused_parallel import FusedParallelBlock, fuse_parallel_model
 from .model import GPTModel, ModelConfig
 from .optimizer import AdamW, clip_grad_norm
 from .train import evaluate_nll, resolve_autocast, set_seed, sync_device
+
+
+FUSION_VARIANTS = ("serial", "parallel", "parallel_fused_in", "parallel_fused_inout")
+
+
+@torch.inference_mode()
+def measure_forward_latency(
+    model: GPTModel,
+    train_tokens: np.ndarray,
+    lengths: Sequence[int],
+    warmup: int,
+    runs: int,
+    device: torch.device,
+    precision: str,
+) -> List[Dict[str, Any]]:
+    model.eval()
+    with resolve_autocast(device, precision):
+        folded_dtype = torch.bfloat16 if device.type == "cuda" and torch.is_autocast_enabled() else None
+    for block in model.blocks:
+        if isinstance(block, FusedParallelBlock):
+            block.fold(dtype=folded_dtype)
+
+    measurements = []
+    for length in lengths:
+        x = torch.tensor(train_tokens[:length], device=device, dtype=torch.long).unsqueeze(0)
+        timings = []
+        with resolve_autocast(device, precision):
+            for _ in range(warmup):
+                model(x)
+            sync_device(device)
+            for _ in range(runs):
+                start = time.perf_counter()
+                model(x)
+                sync_device(device)
+                timings.append((time.perf_counter() - start) * 1000)
+        p10, p50, p90 = np.percentile(timings, [10, 50, 90]).tolist()
+        measurements.append({
+            "batch_size": 1, "seq_len": length, "median_ms": p50, "p10_ms": p10, "p90_ms": p90,
+            "warmup_runs": warmup, "measured_runs": runs,
+        })
+    return measurements
 
 
 def run_e3_system_benchmark(
@@ -29,10 +73,23 @@ def run_e3_system_benchmark(
     precision: str = "bf16",
     device: Optional[torch.device] = None,
     eval_batch_size: Optional[int] = None,
+    *,
+    forward_lengths: Sequence[int] = (),
+    latency_warmup: int = 20,
+    latency_runs: int = 200,
+    fusion_repeats: int = 3,
 ) -> List[Dict[str, Any]]:
-    """Compare (micro_batch_size, grad_accum_steps) pairs with identical effective batch size."""
+    """Compare micro-batches or, with forward lengths, projection-fusion variants."""
     device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
     results: List[Dict[str, Any]] = []
+    fusion_benchmark = bool(forward_lengths)
+    if fusion_benchmark:
+        if any(not 0 < length <= model_cfg.context_length for length in forward_lengths):
+            raise ValueError("Forward lengths must be positive and fit the model context.")
+        if any(name not in FUSION_VARIANTS or (mb, ga) != (16, 2) for name, mb, ga in variants):
+            raise ValueError("Fusion variants must use mb16_ga2.")
+        if latency_warmup < 0 or latency_runs < 1 or fusion_repeats < 1:
+            raise ValueError("Fusion requires non-negative latency warmup and positive latency runs and repeats.")
 
     if any(min(mb, ga) < 1 for _, mb, ga in variants):
         raise ValueError("E3 micro_batch_size and grad_accum_steps must be positive.")
@@ -50,10 +107,17 @@ def run_e3_system_benchmark(
         eval_batch_size = min(micro_bs for _, micro_bs, _ in variants)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    for name, micro_bs, grad_accum in variants:
+    repeats = fusion_repeats if fusion_benchmark else 1
+    for run_index in range(len(variants) * repeats):
+        repeat, position = divmod(run_index, len(variants))
+        # Rotate which variant starts each repeat.
+        name, micro_bs, grad_accum = variants[(position + repeat) % len(variants)]
         set_seed(42)
-        model = GPTModel(model_cfg).to(device)
+        cfg = replace(model_cfg, parallel=name != "serial", serial_layers=None) if fusion_benchmark else model_cfg
+        model = GPTModel(cfg).to(device)
         model.load_state_dict(init_state_dict)
+        if fusion_benchmark and name in ("parallel_fused_in", "parallel_fused_inout"):
+            fuse_parallel_model(model, fuse_output=name == "parallel_fused_inout")
         optimizer = AdamW(model.parameters(), lr=lr, weight_decay=0.01)
         stream = TokenStream(train_tokens, model_cfg.context_length, micro_bs)
         ctx = resolve_autocast(device, precision)
@@ -85,6 +149,10 @@ def run_e3_system_benchmark(
                 measured_time += dt
                 measured_tokens += tokens_per_step
 
+        peak_alloc_mb = 0.0
+        if fusion_benchmark and device.type == "cuda":
+            peak_alloc_mb = torch.cuda.max_memory_allocated(device) / (1024**2)
+
         val_nll = evaluate_nll(model, val_tokens, eval_batch_size, device, precision=precision, max_batches=8)
 
         # Profile the same accumulated optimizer step used in the timed pass.
@@ -96,24 +164,55 @@ def run_e3_system_benchmark(
                 train_step()
         sort_key = "cuda_time_total" if device.type == "cuda" else "cpu_time_total"
         prof_table = prof.key_averages().table(sort_by=sort_key, row_limit=10)
-        (out_dir / f"profile_{name}.txt").write_text(prof_table, encoding="utf-8")
+        repeat_suffix = f"_repeat{repeat}" if repeat else ""
+        profile_path = out_dir / f"profile_{name}{repeat_suffix}.txt"
+        profile_path.write_text(prof_table, encoding="utf-8")
 
-        peak_alloc_mb = (
-            torch.cuda.max_memory_allocated(device) / (1024**2) if device.type == "cuda" else 0.0
-        )
+        if not fusion_benchmark and device.type == "cuda":
+            peak_alloc_mb = torch.cuda.max_memory_allocated(device) / (1024**2)
 
-        results.append(
-            {
+        row = {
+            "variant": name,
+            "micro_batch_size": micro_bs,
+            "grad_accum_steps": grad_accum,
+            "effective_batch_seqs": micro_bs * grad_accum,
+            "tokens_per_second": measured_tokens / max(measured_time, 1e-9),
+            "peak_memory_allocated_mb": peak_alloc_mb,
+            "val_nll": val_nll,
+            "profile_summary_path": str(profile_path),
+        }
+        if fusion_benchmark:
+            del optimizer
+            model.zero_grad(set_to_none=True)
+            model.load_state_dict(init_state_dict)
+            row["use_sdpa"] = cfg.use_sdpa
+            row["repeat"] = repeat
+            row["forward_latency"] = measure_forward_latency(
+                model, train_tokens, forward_lengths, latency_warmup, latency_runs, device, precision
+            )
+        results.append(row)
+
+    if fusion_benchmark:
+        summary = []
+        for name, _, _ in variants:
+            rows = [row for row in results if row["variant"] == name]
+            summary.append({
                 "variant": name,
-                "micro_batch_size": micro_bs,
-                "grad_accum_steps": grad_accum,
-                "effective_batch_seqs": micro_bs * grad_accum,
-                "tokens_per_second": measured_tokens / max(measured_time, 1e-9),
-                "peak_memory_allocated_mb": peak_alloc_mb,
-                "val_nll": val_nll,
-                "profile_summary_path": str(out_dir / f"profile_{name}.txt"),
-            }
-        )
-
-    (out_dir / "e3_system_bench.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+                "use_sdpa": model_cfg.use_sdpa,
+                "median_tokens_per_second": median(row["tokens_per_second"] for row in rows),
+                "forward_latency": [
+                    {
+                        "batch_size": 1,
+                        "seq_len": length,
+                        "median_ms": median(row["forward_latency"][index]["median_ms"] for row in rows),
+                    }
+                    for index, length in enumerate(forward_lengths)
+                ],
+            })
+        output = {"rows": results, "summary": summary}
+        filename = "e3_fusion_bench.json"
+    else:
+        output = results
+        filename = "e3_system_bench.json"
+    (out_dir / filename).write_text(json.dumps(output, indent=2), encoding="utf-8")
     return results

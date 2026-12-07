@@ -1,0 +1,127 @@
+# Related Work 底稿：并行 Transformer 块（Parallel Attention + MLP）
+
+> 用途：讨论故事主线 + Poster 开场 + Final Report Related Work 的素材库。
+> 收集日期：2026-12-06。
+> 核实状态：✅ = 已联网核实原文/源码；🟡 = 仅经二手摘要/搜索摘要核实，引用前需读原文对应段落；⚪ = 凭记忆列出（arXiv ID 高置信），未在本轮联网核实。
+
+---
+
+## A. 现象：谁用并行块，谁用串行块
+
+| 模型 | 年份 | 块结构 | 依据 | 状态 |
+| :--- | :---: | :--- | :--- | :---: |
+| GPT-J (Mesh Transformer JAX) | 2021 | 并行（共享 LN） | 被 PaLM / NeoX / Falcon 引为并行块起源 | 🟡 |
+| GPT-NeoX-20B / Pythia | 2022 | 并行（**意外地**用了两个独立 LN） | NeoX 论文 §2.1.2；HF `use_parallel_residual` | ✅ |
+| PaLM | 2022 | 并行（共享 LN） | PaLM 论文 §2 | ✅ |
+| ViT-22B | 2023 | 并行 + QKV/MLP-in 融合、out-proj/MLP-out 融合 | ViT-22B 论文 | 🟡 |
+| Falcon 7B / 40B / 180B | 2023 | 并行 | Falcon 论文 §4.3.4；HF `parallel_attn=True`，40B 新架构"always uses parallel attention" | ✅ |
+| Cohere Command R | 2024 | 并行（单个 `input_layernorm`，`residual + attn + mlp`） | HF `modeling_cohere.py` | ✅ |
+| Cohere Command A (111B) / R7B | 2025 | 并行（同上） | HF `modeling_cohere2.py`；Command A 技术报告 | ✅ |
+| Cohere Command A+ (218B MoE, 25B active) | 2026 | 并行（**Attention 与 MoE 并行**） | Raschka LLM Architecture Gallery | 🟡 |
+| gpt-oss (MoE) | 2025 | 串行 | HF `modeling_gpt_oss.py` | ✅ |
+| Llama / Qwen / DeepSeek / Mistral / Gemma | 2023– | 串行（Llama 式 pre-norm） | 待逐个打开 HF 源码确认 | ⚪ |
+| GPT-4/5 等闭源 | — | **未知**，不可作为证据 | — | — |
+
+**要点**：并行块在 2021–2023 年间流行（GPT-J → NeoX → PaLM → Falcon），Llama 之后主流开源模型转向串行；**Cohere 是唯一持续坚持并行块的主流厂商**，且其技术报告明确声称"equivalent performance but significant improvement in throughput"。这是我们故事必须正面处理的反例。
+
+---
+
+## B. 并行块的"收益"到底从哪里来（文献中的三种说法）
+
+1. **矩阵乘融合（单设备计算侧）**
+   - PaLM：并行形式"roughly 15% faster training speed at large scales"，因为 MLP 与 Attention 的输入矩阵乘可以融合。✅
+   - ViT-22B：QKV 投影与 MLP 第一层融合为一次 matmul；out-proj 与 MLP 第二层也融合。15% 数字**引自 PaLM**，非 ViT-22B 自测。🟡
+   - 有文献明确指出：提速来自融合成单个 kernel，**而不是两个分支同时执行**。🟡（来源待定位）
+2. **张量并行通信（多设备通信侧）**
+   - GPT-NeoX-20B：串行块在张量并行下前向需要两次 all-reduce，并行块可本地先合并再做**一次** all-reduce；在 Mesh Transformer JAX 中带来约 15% 吞吐提升。✅
+   - Falcon：并行化"cuts the number of all_reduce necessary from two to one per layer"。✅
+3. **通信与计算重叠**
+   - Command A：Attention 之后的 reduce-scatter 可以在张量/序列并行下与其他计算重叠。🟡（摘要被截断，需读原文）
+
+**对我们的含义**：
+- 我们是**单卡**实验，只能检验第 1 种收益（融合）；第 2、3 种（大模型训练/推理中可能更重要的那部分）**我们测不了**，必须在报告中明确写成局限，并用文献论证。
+- 收益的来源随时代迁移：PaLM/ViT-22B 强调融合 → NeoX/Falcon 强调通信 → Command A 强调重叠。
+
+---
+
+## C. "质量代价"的证据：文献结论并不一致
+
+| 来源 | 规模 | 结论 | 状态 |
+| :--- | :--- | :--- | :---: |
+| PaLM | 8B / 62B | 8B 有小幅下降，62B 无下降，**外推（extrapolated）** 540B 质量中性 | ✅ |
+| GPT-NeoX-20B | 小规模实验 | 独立 LN vs 共享 LN"makes no difference"（注意：这是 LN 绑定的对照，不是并行 vs 串行） | ✅ |
+| Falcon | 1B / 3B 消融 | "no measurable degradation in zero-shot performance or perplexity"（未给数字） | ✅ |
+| FAL (NeurIPS 2025) | GPT-2 774M / 1.5B | 朴素 Parallel"degrades model quality"，因为丢掉 MHA→MLP 连接且无替代特征 | 🟡 |
+| Command A | 111B | "equivalent performance" | 🟡 |
+| CQIL | LLaMA-7B 推理时 | 对**已训练好**的模型第 13–30 层改并行（不重训），下游平均 65.0 → 63.7 | 🟡 |
+| Sonkar & Baraniuk (PAF) | RoBERTa/BERT-large | 从串行初始化后改并行，GLUE 六任务表现几乎相同 | 🟡 |
+
+**要点**：
+- 文献对"并行块是否损失质量"**结论相互矛盾**，且普遍缺少干净的受控消融（CS336 第三方笔记也评论"evidence is mixed since clean ablations are scarce"）。
+- **可能的新视角（待我们实验支持）**：我们在 100M 观察到 warmup 150→300 会翻转胜负。如果在公平调参后这一点仍成立，"配方敏感性"可能是文献结论互相矛盾的原因之一。⚠️ 这是假设，不能写成结论。
+
+---
+
+## D. 替代方案：后来者如何"既要又要"
+
+| 工作 | 思路 | 与我们的关系 | 状态 |
+| :--- | :--- | :--- | :---: |
+| **FAL / FAL+**（NeurIPS 2025, 2510.14614） | 去掉每层块内的 MHA→MLP 连接，改为把**第一层** Attention 输出送给所有后续 MLP；动机是第一层块梯度平均比后续层大 5.9×/7.0×。单卡吞吐最高 1.18×，多卡训练时间最多减少 44%，PPL 优于 GPT-2 baseline；"喂最近一层 attention"反而显著变差（21.34 vs 17.75） | **直接呼应 E2 的 Block 0 悬崖**：第一层 Attention→MLP 的连接最关键 | 🟡 |
+| **Ladder Residual**（2501.06589, Tri Dao 等） | 让每层使用"两层之前"的输入，使张量并行通信与计算重叠；多节点 TP 下推理吞吐提升 >30%；**在 prefill/decode 延迟上优于并行块** | 说明"减少通信"这一收益**有更好的替代方案**，并行块不再是唯一选择 | 🟡 |
+| **Simplifying Transformer Blocks**（ICLR 2024, 2311.01906） | 用信号传播理论去掉跳连、V/O 投影、串行子块和归一化；吞吐快 16%、参数少 15% | 并行（去掉串行子块）是"简化"的一部分 | 🟡 |
+| **Kraken**（2408.07802） | 为多设备推理设计的固有并行 Transformer | 同属"为并行硬件改架构"的方向 | ⚪（仅见标题） |
+| **FFN Fusion**（NVIDIA, 2503.18908） | 把连续多层 FFN 并行化；指出**整块并行**比 FFN 并行更难，因为块间依赖更强 | 跨层并行，与块内并行是不同问题，可作讨论 | 🟡 |
+
+---
+
+## E. 机制分析与方法学（支撑 E2）
+
+- **Heimersheim & Nanda, "How to use and interpret activation patching"**（2404.15255）✅
+  - Zero ablation 把激活替换成真实输入下不会出现的值，会把模型**推离分布**；建议"In most situations, use activation patching instead of ablations"。
+  - **对我们的含义**：E2 的 α=0 本质是一种 zero ablation（MLP 只看 `norm2(x)`），ΔNLL 中混有分布外效应。应补一个 resample 对照（用另一条序列的 `a`）或均值对照，并对 Parallel 模型做反向注入作为 OOD 基线。
+- **Sonkar & Baraniuk v2**（2305.13297）🟡：认为 FFN 的主要作用是维持 token 表示的各向同性、防止退化；并假设 attention 残差的范数远小于输入 embedding。可与我们 Block 0 的观察对照讨论。
+- **FAL** 的第一层梯度观察（见 D）🟡。
+- 其他提案中已有的参考：⚪
+  - Press et al. 2019, *Improving Transformer Models by Reordering their Sublayers*（1911.03864）
+  - Sanford et al. ICML 2024, *Transformers, Parallel Computation, and Logarithmic Depth*（2402.09268）
+  - Petty et al. NAACL 2024, *The Impact of Depth on Compositional Generalization*（2310.19956）
+
+---
+
+## F. 现代软件栈背景（支撑 E3 的"收益随环境变化"论点）⚪
+
+- Megatron-LM（Shoeybi et al., 2019, 1909.08053）：张量并行中每个子层一次 all-reduce 的来源。
+- FlashAttention（Dao et al., 2022, 2205.14135）：Attention 融合，对应我们 E3 的 SDPA 对照（+51.3%）。
+- MQA（Shazeer, 2019, 1911.02150）/ GQA（Ainslie et al., 2023, 2305.13245）：自回归解码受显存带宽限制。
+- Llama（Touvron et al., 2023, 2302.13971）：串行 pre-norm + RMSNorm + SwiGLU + RoPE，成为之后开源模型的模板。
+
+---
+
+## G. 对故事主线的修正（供讨论）
+
+1. **"质量代价是内生的"这一说法要弱化**：Falcon（1–3B）和 Command A（111B）都报告无损，FAL（0.8–1.5B）和 PaLM（8B）报告有损。我们的 30M 结果只是一个受控数据点。
+2. **MoE 论点需要修正**：MoE 确实使"QKV + FFN 输入投影融合"不可行，但 Command A+ 证明并行块可以与 MoE 共存，此时收益来自通信重叠，而不是融合。
+3. **单卡实验只能检验"融合"收益**；"通信"收益是 NeoX/Falcon/Command A 的主要论据，且已有 Ladder Residual 等更好的替代方案。
+4. **E2 与 FAL 相互印证**：第一层 Attention→MLP 连接最关键。这可能是我们最有价值的机制发现，也提示朴素并行块的问题可能集中在第一层（FAL 正是只保留了第一层的信息）。
+5. **Cohere 坚持并行的原因没有公开解释**，不要替其编造理由。
+
+---
+
+## Sources
+
+- PaLM: https://arxiv.org/abs/2204.02311
+- GPT-NeoX-20B: https://arxiv.org/abs/2204.06745
+- Falcon: https://arxiv.org/abs/2311.16867
+- ViT-22B: https://arxiv.org/abs/2302.05442
+- Command A tech report: https://arxiv.org/abs/2504.00698
+- FAL: https://arxiv.org/abs/2510.14614 （code: https://github.com/CASL-KU/FAL）
+- Ladder Residual: https://arxiv.org/abs/2501.06589
+- Simplifying Transformer Blocks: https://arxiv.org/abs/2311.01906
+- PAF (Sonkar & Baraniuk): https://arxiv.org/abs/2305.13297
+- CQIL: https://arxiv.org/abs/2404.06709
+- Kraken: https://arxiv.org/abs/2408.07802
+- FFN Fusion: https://arxiv.org/abs/2503.18908
+- Activation patching: https://arxiv.org/abs/2404.15255
+- HF transformers: `models/cohere/modeling_cohere.py`, `models/cohere2/modeling_cohere2.py`, `models/falcon/configuration_falcon.py`, `models/gpt_oss/modeling_gpt_oss.py`
+- Raschka LLM Architecture Gallery: https://sebastianraschka.com/llm-architecture-gallery/
+- CS336 Lecture 3 third-party notes: https://blog.rakeshraushan.org/CS336/03-architectures
