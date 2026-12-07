@@ -85,6 +85,16 @@ def test_fusion_cli_overrides_latency_and_repeat_counts(tmp_path):
             assert measurement["p10_ms"] == measurement["median_ms"] == measurement["p90_ms"]
 
 
+def grid_checkpoint(label, prefix_nll, tail_nll):
+    return {
+        "label": label, "path": f"{label}.pt",
+        "slices": {
+            "prefix": {"nll": prefix_nll, "ppl": 3, "tokens_evaluated": 262144},
+            "disjoint_tail": {"nll": tail_nll, "ppl": 4, "tokens_evaluated": 2441216},
+        },
+    }
+
+
 def test_grid_summary_selects_by_prefix_and_reports_both_slices(tmp_path):
     entries = []
     winners = {"serial": "lr6e-4_w300", "parallel": "lr1.2e-3_w150"}
@@ -93,14 +103,7 @@ def test_grid_summary_selects_by_prefix_and_reports_both_slices(tmp_path):
             for warmup in (150, 300):
                 cell = f"lr{lr}_w{warmup}"
                 label = f"{cell}_{arm}"
-                best_prefix = cell == winner
-                entries.append({
-                    "label": label, "path": f"{label}.pt",
-                    "slices": {
-                        "prefix": {"nll": 1 if best_prefix else 2, "ppl": 3, "tokens_evaluated": 262144},
-                        "disjoint_tail": {"nll": 2 if best_prefix else 1, "ppl": 4, "tokens_evaluated": 2441216},
-                    },
-                })
+                entries.append(grid_checkpoint(label, 1, 2) if cell == winner else grid_checkpoint(label, 2, 1))
     entries.append({**entries[0], "label": "w300_seed123_serial"})
     audit = tmp_path / "audit.json"
     out = tmp_path / "grid.csv"
@@ -116,3 +119,79 @@ def test_grid_summary_selects_by_prefix_and_reports_both_slices(tmp_path):
     assert [row["disjoint_tail_nll"] for row in best] == ["2", "2"]
     assert [row["best_at_lr_edge"] for row in best] == ["False", "True"]
     assert "Extend the grid" in result.stdout
+
+
+def test_extended_grid_summary_selects_on_paired_prefix_and_flags_followups(tmp_path):
+    entries = [
+        grid_checkpoint("lr6e-4_w150_serial", 1.75, 1.6),
+        grid_checkpoint("w150_seed123_serial", 3, 1.7),
+        grid_checkpoint("lr2.4e-3_w300_seed42_serial", 2, 3.8),
+        grid_checkpoint("lr2.4e-3_w300_seed123_serial", 2.4, 4.2),
+        grid_checkpoint("lr4.8e-3_w150_seed42_serial", 1.8, 1.5),
+        grid_checkpoint("lr4.8e-3_w300_seed42_serial", 2.1, 1.5),
+        grid_checkpoint("lr6e-4_w300_parallel", 3, 3.4),
+        grid_checkpoint("w300_seed123_parallel", 3.25, 3.6),
+        grid_checkpoint("lr2.4e-3_w300_seed123_parallel", 1, 1),
+        grid_checkpoint("lr4.8e-3_w300_seed42_parallel", 3, 2),
+        grid_checkpoint("w300_seed123_serial_dense", 0.5, 0.5),
+    ]
+    audit = tmp_path / "audit.json"
+    audit.write_text(json.dumps({"checkpoints": entries}), encoding="utf-8")
+    out = tmp_path / "grid.csv"
+    aggregated = tmp_path / "aggregated.csv"
+    result = run_script(
+        "summarize_tuning_grid.py", "--audit-json", audit, "--out-csv", out,
+        "--out-aggregated-csv", aggregated,
+    )
+
+    with out.open(newline="", encoding="utf-8") as file:
+        runs = list(csv.DictReader(file))
+    assert len(runs) == 10
+    assert {(run["checkpoint"], run["seed"]) for run in runs if run["best_by_prefix"] == "True"} == {
+        ("lr2.4e-3_w300_seed42_serial.pt", "42"),
+        ("lr2.4e-3_w300_seed123_serial.pt", "123"),
+        ("lr6e-4_w300_parallel.pt", "42"),
+        ("w300_seed123_parallel.pt", "123"),
+    }
+
+    with aggregated.open(newline="", encoding="utf-8") as file:
+        cells = {(row["arm"], row["lr"], row["warmup_steps"]): row for row in csv.DictReader(file)}
+    assert len(cells) == 7
+    best = {cell for cell, row in cells.items() if row["best_by_mean_prefix"] == "True"}
+    assert best == {("serial", "2.4e-3", "300"), ("parallel", "6e-4", "300")}
+    assert {cell for cell, row in cells.items() if row["best_at_lr_edge"] == "True"} == {
+        ("parallel", "6e-4", "300"),
+    }
+    assert {cell for cell, row in cells.items() if row["needs_seed123"] == "True"} == {
+        ("serial", "4.8e-3", "150"),
+    }
+    serial = cells["serial", "2.4e-3", "300"]
+    assert serial["n_seeds"] == "2"
+    assert [float(serial[f"prefix_nll_{stat}"]) for stat in ("seed42", "seed123", "mean", "min", "max")] == [
+        2, 2.4, 2.2, 2, 2.4,
+    ]
+    assert [float(serial[f"disjoint_tail_nll_{stat}"]) for stat in ("seed42", "seed123", "mean", "min", "max")] == [
+        3.8, 4.2, 4, 3.8, 4.2,
+    ]
+    serial_unpaired = cells["serial", "4.8e-3", "150"]
+    assert serial_unpaired["n_seeds"] == "1"
+    assert serial_unpaired["prefix_nll_seed123"] == serial_unpaired["disjoint_tail_nll_seed123"] == ""
+    assert serial_unpaired["prefix_nll_mean"] == serial_unpaired["prefix_nll_min"] == serial_unpaired["prefix_nll_max"]
+    assert "Disjoint tail NLL (n=2): mean=4.000000, seed 42=3.800000, seed 123=4.200000" in result.stdout
+    assert "parallel lr=6e-4, warmup=300 is at the LR grid edge" in result.stdout
+    assert "serial lr=4.8e-3, warmup=150 beats the selected cell on seed 42" in result.stdout
+
+
+def test_extended_grid_summary_rejects_duplicate_cell_seed_labels(tmp_path):
+    audit = tmp_path / "audit.json"
+    audit.write_text(json.dumps({"checkpoints": [
+        grid_checkpoint("w300_seed123_serial", 2, 2),
+        grid_checkpoint("lr6e-4_w300_seed123_serial", 2, 2),
+    ]}), encoding="utf-8")
+
+    result = run_script(
+        "summarize_tuning_grid.py", "--audit-json", audit, "--out-csv", tmp_path / "grid.csv",
+        "--out-aggregated-csv", tmp_path / "aggregated.csv", check=False,
+    )
+    assert result.returncode == 2
+    assert "Duplicate checkpoint for serial lr=6e-4 warmup=300 seed=123" in result.stderr
