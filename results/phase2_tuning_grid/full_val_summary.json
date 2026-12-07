@@ -1,0 +1,346 @@
+{
+  "val_bin": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_100m/val.bin",
+  "prefix_tokens": 262144,
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "bf16",
+  "checkpoints": [
+    {
+      "label": "lr3e-4_w150_serial",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.8892476856708527,
+          "ppl": 48.874104000693194
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.8927130475140257,
+          "ppl": 49.043764253115306
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.892377012426203,
+          "ppl": 49.02728659617785
+        }
+      }
+    },
+    {
+      "label": "lr3e-4_w150_parallel",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.91376493871212,
+          "ppl": 50.087172566553726
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.9216694879851883,
+          "ppl": 50.48465799198518
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.920902986237497,
+          "ppl": 50.4459762401118
+        }
+      }
+    },
+    {
+      "label": "lr6e-4_w150_serial",
+      "path": "results/e1_a100_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.7252415269613266,
+          "ppl": 41.481250375373314
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.7275314715084615,
+          "ppl": 41.576348982189934
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.727309416279648,
+          "ppl": 41.56711776146181
+        }
+      }
+    },
+    {
+      "label": "lr6e-4_w150_parallel",
+      "path": "results/e1_a100_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6754532009363174,
+          "ppl": 39.46653907723803
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6783832463642097,
+          "ppl": 39.58234740859913
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.6780991207469595,
+          "ppl": 39.57110264724748
+        }
+      }
+    },
+    {
+      "label": "lr1.2e-3_w150_serial",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr1.2e-3_w150_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6482302099466324,
+          "ppl": 38.40663418656586
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.650477854197457,
+          "ppl": 38.49305572314097
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.650259900815559,
+          "ppl": 38.484666945680935
+        }
+      }
+    },
+    {
+      "label": "lr1.2e-3_w150_parallel",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr1.2e-3_w150_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.553795039653778,
+          "ppl": 34.94568642175572
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.558268758274565,
+          "ppl": 35.10237381614342
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.5578349431355796,
+          "ppl": 35.087149177545776
+        }
+      }
+    },
+    {
+      "label": "lr3e-4_w300_serial",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w300_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.848403736948967,
+          "ppl": 46.9181097797162
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.857043581520951,
+          "ppl": 47.325231156004364
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.8562057784109403,
+          "ppl": 47.28559853464483
+        }
+      }
+    },
+    {
+      "label": "lr3e-4_w300_parallel",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w300_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.9053767025470734,
+          "ppl": 49.668786746977396
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.9136833616551137,
+          "ppl": 50.08308676907791
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.9128778674385765,
+          "ppl": 50.042761375455086
+        }
+      }
+    },
+    {
+      "label": "lr6e-4_w300_serial",
+      "path": "results/e1_w300_a100_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6321631968021393,
+          "ppl": 37.79448516220864
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.633189406170941,
+          "ppl": 37.83329012457362
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.633089894959421,
+          "ppl": 37.82952547535304
+        }
+      }
+    },
+    {
+      "label": "lr6e-4_w300_parallel",
+      "path": "results/e1_w300_a100_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.671628877520561,
+          "ppl": 39.315894508086394
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6772051081561403,
+          "ppl": 39.535741392307045
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.676664382761175,
+          "ppl": 39.51436919169399
+        }
+      }
+    },
+    {
+      "label": "lr1.2e-3_w300_serial",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr1.2e-3_w300_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.609841376543045,
+          "ppl": 36.96018959676929
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6120066562754998,
+          "ppl": 37.04030545152764
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.6117966897559888,
+          "ppl": 37.03252904393154
+        }
+      }
+    },
+    {
+      "label": "lr1.2e-3_w300_parallel",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr1.2e-3_w300_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.5573899298906326,
+          "ppl": 35.0715384051922
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.560494640529556,
+          "ppl": 35.180594589949294
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.560193577679721,
+          "ppl": 35.1700046140873
+        }
+      }
+    },
+    {
+      "label": "w300_seed123_serial",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr6e-4_w300_seed123/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6271057426929474,
+          "ppl": 37.603823824794375
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6313543847743297,
+          "ppl": 37.76392888683186
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.6309423952391655,
+          "ppl": 37.74837374782107
+        }
+      }
+    },
+    {
+      "label": "w300_seed123_parallel",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr6e-4_w300_seed123/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6853773444890976,
+          "ppl": 39.86016062434297
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6877852414278376,
+          "ppl": 39.956255429852476
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.687551748391354,
+          "ppl": 39.946927011548375
+        }
+      }
+    },
+    {
+      "label": "w300_seed42_serial_dense",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr6e-4_w300_serial_dense_seed42/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6321631968021393,
+          "ppl": 37.79448516220864
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.633189406170941,
+          "ppl": 37.83329012457362
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.633089894959421,
+          "ppl": 37.82952547535304
+        }
+      }
+    },
+    {
+      "label": "w300_seed123_serial_dense",
+      "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr6e-4_w300_serial_dense_seed123/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.6271057426929474,
+          "ppl": 37.603823824794375
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6313543847743297,
+          "ppl": 37.76392888683186
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.6309423952391655,
+          "ppl": 37.74837374782107
+        }
+      }
+    }
+  ],
+  "alpha_check": null
+}

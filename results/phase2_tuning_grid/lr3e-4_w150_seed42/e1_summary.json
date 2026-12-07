@@ -1,0 +1,234 @@
+{
+  "data_manifest_path": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_100m/data_manifest.json",
+  "data_hashes": {
+    "train_sha256": "7ba092d2cc10daee2824d4e6299fae5e289f7db43a6f74d7a743783ae97cdffb",
+    "val_sha256": "e19037bbc0e8da8d5fcd9700d6585732821835f6386ca71d2f8f1915ee86e374"
+  },
+  "shared_init_path": "/home/u220320627/why-wait-transformer/results/e1_a100_seed42/shared_init.pt",
+  "runs": {
+    "serial": {
+      "run_name": "e1_serial_lr3e-4_w150_a100_seed42",
+      "git_commit": "95ea96e",
+      "seed": 42,
+      "device": "cuda",
+      "gpu_name": "NVIDIA A100-PCIE-40GB",
+      "python_version": "3.11.9",
+      "torch_version": "2.11.0+cu128",
+      "num_parameters": 29893120,
+      "parallel": false,
+      "tokens_per_step": 32768,
+      "tokens_seen": 100007936,
+      "final_train_loss": 3.9385029077529907,
+      "final_val_nll": 3.8892476856708527,
+      "tokens_per_second": 143393.38905061263,
+      "pure_train_seconds": 697.2090461207554,
+      "wall_total_seconds": 719.618100556545,
+      "peak_memory_allocated_mb": 8934.73095703125,
+      "peak_memory_reserved_mb": 9462.0,
+      "checkpoints": [
+        {
+          "step": 0,
+          "tokens_seen": 0,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_000000.pt"
+        },
+        {
+          "step": 50,
+          "tokens_seen": 1638400,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_000050.pt"
+        },
+        {
+          "step": 150,
+          "tokens_seen": 4915200,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_000150.pt"
+        },
+        {
+          "step": 300,
+          "tokens_seen": 9830400,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_000300.pt"
+        },
+        {
+          "step": 600,
+          "tokens_seen": 19660800,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_000600.pt"
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 32768000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_001000.pt"
+        },
+        {
+          "step": 1500,
+          "tokens_seen": 49152000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_001500.pt"
+        },
+        {
+          "step": 2000,
+          "tokens_seen": 65536000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_002000.pt"
+        },
+        {
+          "step": 2500,
+          "tokens_seen": 81920000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_002500.pt"
+        },
+        {
+          "step": 3052,
+          "tokens_seen": 100007936,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/serial/checkpoints/step_003052.pt"
+        }
+      ],
+      "config": {
+        "run_name": "e1_serial_lr3e-4_w150_a100_seed42",
+        "seed": 42,
+        "model": {
+          "vocab_size": 8192,
+          "context_length": 512,
+          "d_model": 512,
+          "n_layers": 8,
+          "n_heads": 8,
+          "d_ff": 1408,
+          "parallel": false,
+          "use_sdpa": false,
+          "rope_base": 10000.0,
+          "tie_embeddings": true
+        },
+        "train": {
+          "micro_batch_size": 32,
+          "grad_accum_steps": 2,
+          "target_tokens": 100000000,
+          "eval_interval": 250,
+          "checkpoint_steps": [
+            0,
+            50,
+            150,
+            300,
+            600,
+            1000,
+            1500,
+            2000,
+            2500,
+            3052
+          ],
+          "lr": 0.0003,
+          "min_lr": 3e-05,
+          "warmup_steps": 150,
+          "weight_decay": 0.1,
+          "grad_clip": 1.0,
+          "precision": "bf16"
+        }
+      }
+    },
+    "parallel": {
+      "run_name": "e1_parallel_lr3e-4_w150_a100_seed42",
+      "git_commit": "95ea96e",
+      "seed": 42,
+      "device": "cuda",
+      "gpu_name": "NVIDIA A100-PCIE-40GB",
+      "python_version": "3.11.9",
+      "torch_version": "2.11.0+cu128",
+      "num_parameters": 29893120,
+      "parallel": true,
+      "tokens_per_step": 32768,
+      "tokens_seen": 100007936,
+      "final_train_loss": 3.9595433473587036,
+      "final_val_nll": 3.91376493871212,
+      "tokens_per_second": 144762.0233778937,
+      "pure_train_seconds": 690.6173709593713,
+      "wall_total_seconds": 708.8842828180641,
+      "peak_memory_allocated_mb": 8679.10595703125,
+      "peak_memory_reserved_mb": 9462.0,
+      "checkpoints": [
+        {
+          "step": 0,
+          "tokens_seen": 0,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_000000.pt"
+        },
+        {
+          "step": 50,
+          "tokens_seen": 1638400,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_000050.pt"
+        },
+        {
+          "step": 150,
+          "tokens_seen": 4915200,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_000150.pt"
+        },
+        {
+          "step": 300,
+          "tokens_seen": 9830400,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_000300.pt"
+        },
+        {
+          "step": 600,
+          "tokens_seen": 19660800,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_000600.pt"
+        },
+        {
+          "step": 1000,
+          "tokens_seen": 32768000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_001000.pt"
+        },
+        {
+          "step": 1500,
+          "tokens_seen": 49152000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_001500.pt"
+        },
+        {
+          "step": 2000,
+          "tokens_seen": 65536000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_002000.pt"
+        },
+        {
+          "step": 2500,
+          "tokens_seen": 81920000,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_002500.pt"
+        },
+        {
+          "step": 3052,
+          "tokens_seen": 100007936,
+          "path": "/home/u220320627/why-wait-transformer/results/phase2_tuning_grid/lr3e-4_w150_seed42/parallel/checkpoints/step_003052.pt"
+        }
+      ],
+      "config": {
+        "run_name": "e1_parallel_lr3e-4_w150_a100_seed42",
+        "seed": 42,
+        "model": {
+          "vocab_size": 8192,
+          "context_length": 512,
+          "d_model": 512,
+          "n_layers": 8,
+          "n_heads": 8,
+          "d_ff": 1408,
+          "parallel": true,
+          "use_sdpa": false,
+          "rope_base": 10000.0,
+          "tie_embeddings": true
+        },
+        "train": {
+          "micro_batch_size": 32,
+          "grad_accum_steps": 2,
+          "target_tokens": 100000000,
+          "eval_interval": 250,
+          "checkpoint_steps": [
+            0,
+            50,
+            150,
+            300,
+            600,
+            1000,
+            1500,
+            2000,
+            2500,
+            3052
+          ],
+          "lr": 0.0003,
+          "min_lr": 3e-05,
+          "warmup_steps": 150,
+          "weight_decay": 0.1,
+          "grad_clip": 1.0,
+          "precision": "bf16"
+        }
+      }
+    }
+  }
+}
