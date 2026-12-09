@@ -1,0 +1,232 @@
+{
+  "rows": [
+    {
+      "variant": "serial",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 80674.5175172645,
+      "peak_memory_allocated_mb": 4682.29150390625,
+      "val_nll": 7.226128339767456,
+      "profile_summary_path": "results/phase3_a30/latency_eager/profile_serial.txt",
+      "use_sdpa": false,
+      "repeat": 0,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.263714611530304,
+          "p10_ms": 8.202094957232475,
+          "p90_ms": 8.688617497682571,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.318718522787094,
+          "p10_ms": 8.194302394986153,
+          "p90_ms": 8.638360723853111,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 80386.01831020843,
+      "peak_memory_allocated_mb": 4552.79150390625,
+      "val_nll": 6.814661026000977,
+      "profile_summary_path": "results/phase3_a30/latency_eager/profile_parallel.txt",
+      "use_sdpa": false,
+      "repeat": 0,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.2358717918396,
+          "p10_ms": 8.184560015797615,
+          "p90_ms": 8.581504970788956,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.189395070075989,
+          "p10_ms": 8.09013582766056,
+          "p90_ms": 8.521295711398125,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 80358.09824202026,
+      "peak_memory_allocated_mb": 4551.16650390625,
+      "val_nll": 6.814661026000977,
+      "profile_summary_path": "results/phase3_a30/latency_eager/profile_parallel_repeat1.txt",
+      "use_sdpa": false,
+      "repeat": 1,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.220216259360313,
+          "p10_ms": 8.146674558520317,
+          "p90_ms": 8.597129210829735,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.284837007522583,
+          "p10_ms": 8.123130351305008,
+          "p90_ms": 8.690572530031204,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "serial",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 79684.8367782906,
+      "peak_memory_allocated_mb": 4680.54150390625,
+      "val_nll": 7.226128339767456,
+      "profile_summary_path": "results/phase3_a30/latency_eager/profile_serial_repeat1.txt",
+      "use_sdpa": false,
+      "repeat": 1,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.298764005303383,
+          "p10_ms": 8.204606920480728,
+          "p90_ms": 8.673302829265594,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.249787613749504,
+          "p10_ms": 8.18679854273796,
+          "p90_ms": 8.614444360136986,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "serial",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 79400.07672823564,
+      "peak_memory_allocated_mb": 4679.79150390625,
+      "val_nll": 7.226128339767456,
+      "profile_summary_path": "results/phase3_a30/latency_eager/profile_serial_repeat2.txt",
+      "use_sdpa": false,
+      "repeat": 2,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.306104689836502,
+          "p10_ms": 8.209163695573807,
+          "p90_ms": 8.627192303538322,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.274909108877182,
+          "p10_ms": 8.187393844127655,
+          "p90_ms": 8.645942434668541,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 80198.47736049313,
+      "peak_memory_allocated_mb": 4551.79150390625,
+      "val_nll": 6.814661026000977,
+      "profile_summary_path": "results/phase3_a30/latency_eager/profile_parallel_repeat2.txt",
+      "use_sdpa": false,
+      "repeat": 2,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.179264143109322,
+          "p10_ms": 8.123409748077393,
+          "p90_ms": 8.594664558768272,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.225919678807259,
+          "p10_ms": 8.121474459767342,
+          "p90_ms": 8.556551858782768,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    }
+  ],
+  "summary": [
+    {
+      "variant": "serial",
+      "use_sdpa": false,
+      "median_tokens_per_second": 79684.8367782906,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.298764005303383
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.274909108877182
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "use_sdpa": false,
+      "median_tokens_per_second": 80358.09824202026,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.220216259360313
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.225919678807259
+        }
+      ]
+    }
+  ]
+}

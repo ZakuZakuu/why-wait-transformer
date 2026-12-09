@@ -1,0 +1,94 @@
+{
+  "backend": "nccl",
+  "device": "cuda",
+  "world_size": 2,
+  "dtype": "bfloat16",
+  "torch_version": "2.11.0+cu128",
+  "nccl_version": [
+    2,
+    28,
+    9
+  ],
+  "nvidia_smi_topo_m": "\t\u001b[4mGPU0\tGPU1\tNIC0\tCPU Affinity\tNUMA Affinity\tGPU NUMA ID\u001b[0m\nGPU0\t X \tNODE\tNODE\t\t0\t\tN/A\nGPU1\tNODE\t X \tNODE\t52-55\t1\t\tN/A\nNIC0\tNODE\tNODE\t X \t\t\t\t\n\nLegend:\n\n  X    = Self\n  SYS  = Connection traversing PCIe as well as the SMP interconnect between NUMA nodes (e.g., QPI/UPI)\n  NODE = Connection traversing PCIe as well as the interconnect between PCIe Host Bridges within a NUMA node\n  PHB  = Connection traversing PCIe as well as a PCIe Host Bridge (typically the CPU)\n  PXB  = Connection traversing multiple PCIe bridges (without traversing the PCIe Host Bridge)\n  PIX  = Connection traversing at most a single PCIe bridge\n  NV#  = Connection traversing a bonded set of # NVLinks\n\nNIC Legend:\n\n  NIC0: mlx5_0\n\n",
+  "warmup_iterations": 20,
+  "timed_iterations": 200,
+  "n_layers": 8,
+  "measurements": [
+    {
+      "shape": [
+        1,
+        1,
+        512
+      ],
+      "bytes": 1024,
+      "median_us": 54.27199974656105,
+      "p10_us": 51.19999870657921,
+      "p90_us": 57.34400078654289,
+      "algorithmic_bandwidth_gb_s": 0.01886792461641117,
+      "workload": "decode",
+      "estimated_parallel_savings_us": 434.1759979724884
+    },
+    {
+      "shape": [
+        1,
+        512,
+        512
+      ],
+      "bytes": 524288,
+      "median_us": 121.85599654912949,
+      "p10_us": 119.80800330638885,
+      "p90_us": 124.92799758911133,
+      "algorithmic_bandwidth_gb_s": 4.302521130247532,
+      "workload": "prefill",
+      "estimated_parallel_savings_us": 974.8479723930359
+    },
+    {
+      "shape": [
+        16,
+        512,
+        512
+      ],
+      "bytes": 8388608,
+      "median_us": 919.5520281791687,
+      "p10_us": 903.1680226325989,
+      "p90_us": 935.9359741210938,
+      "algorithmic_bandwidth_gb_s": 9.122494152517419,
+      "workload": "train_microbatch",
+      "estimated_parallel_savings_us": 7356.41622543335
+    }
+  ],
+  "prefill_comparisons": [
+    {
+      "variant": "serial",
+      "use_sdpa": false,
+      "batch_size": 1,
+      "seq_len": 512,
+      "single_gpu_forward_us": 8274.909108877182,
+      "saved_all_reduce_fraction_of_forward": 0.11780769547634494
+    },
+    {
+      "variant": "parallel",
+      "use_sdpa": false,
+      "batch_size": 1,
+      "seq_len": 512,
+      "single_gpu_forward_us": 8225.919678807259,
+      "saved_all_reduce_fraction_of_forward": 0.11850929871155597
+    },
+    {
+      "variant": "serial",
+      "use_sdpa": true,
+      "batch_size": 1,
+      "seq_len": 512,
+      "single_gpu_forward_us": 6952.937692403793,
+      "saved_all_reduce_fraction_of_forward": 0.14020663142977313
+    },
+    {
+      "variant": "parallel",
+      "use_sdpa": true,
+      "batch_size": 1,
+      "seq_len": 512,
+      "single_gpu_forward_us": 6863.223388791084,
+      "saved_all_reduce_fraction_of_forward": 0.14203937671402964
+    }
+  ]
+}
