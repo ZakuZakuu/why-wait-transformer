@@ -18,11 +18,13 @@ E2_OUT="${E2_OUT:-${PROJECT_DIR}/results/phase2_e2_fusion}"
 LONG_OUT_42="${LONG_OUT_42:-${PROJECT_DIR}/results/e1_500m_a100_seed42}"
 LONG_OUT_123="${LONG_OUT_123:-${PROJECT_DIR}/results/e1_500m_a100_seed123}"
 RUN_HYBRID="${RUN_HYBRID:-0}"
-SKIP_LONG="${SKIP_LONG:-0}"
-: "${LR:?Set LR from the completed tuning grid}"
-: "${WARMUP:?Set WARMUP from the completed tuning grid}"
-PARALLEL_LR="${PARALLEL_LR:-${LR}}"
-PARALLEL_WARMUP="${PARALLEL_WARMUP:-${WARMUP}}"
+# Defaults = cells selected by Amendment 1 (Slurm 12). The 500M E2 already ran in Slurm 13,
+# so the long part is skipped by default. Env vars still override (web submission passes none).
+SKIP_LONG="${SKIP_LONG:-1}"
+LR="${LR:-1.2e-3}"
+WARMUP="${WARMUP:-300}"
+PARALLEL_LR="${PARALLEL_LR:-2.4e-3}"
+PARALLEL_WARMUP="${PARALLEL_WARMUP:-300}"
 
 cd "${PROJECT_DIR}"
 git fetch origin main

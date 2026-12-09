@@ -24,8 +24,8 @@ def test_tuned_500m_config_matches_baseline(arm, lr, seed, suffix):
 
 @pytest.mark.parametrize(
     ("skip_long", "serial_lr", "parallel_lr"),
-    [(True, "1.2e-3", "2.4e-3"), (False, "0.001200", "0.002400")],
-    ids=["skip-long", "default"],
+    [(True, None, None), (False, "0.001200", "0.002400")],
+    ids=["defaults-skip-long", "env-override-with-long"],
 )
 def test_e2_fusion_resolves_selected_grid_cells(tmp_path, skip_long, serial_lr, parallel_lr):
     (tmp_path / "configs").symlink_to(ROOT / "configs", target_is_directory=True)
@@ -61,14 +61,14 @@ python() {
         **os.environ, "HOME": str(tmp_path), "PROJECT_DIR": str(tmp_path), "VENV_DIR": str(venv),
         "PATH": f"{venv / 'bin'}{os.pathsep}{os.environ['PATH']}",
         "TEST_PYTHON": sys.executable, "DATA_DIR": str(data), "GRID_OUT": str(grid), "E2_OUT": str(e2),
-        "LR": serial_lr, "WARMUP": "300", "PARALLEL_LR": parallel_lr, "PARALLEL_WARMUP": "300",
         "LONG_OUT_42": str(tmp_path / "results/e1_500m_a100_seed42"),
         "LONG_OUT_123": str(tmp_path / "results/e1_500m_a100_seed123"),
         "RUN_HYBRID": "0",
     }
-    env.pop("SKIP_LONG", None)
-    if skip_long:
-        env["SKIP_LONG"] = "1"
+    for key in ("SKIP_LONG", "LR", "WARMUP", "PARALLEL_LR", "PARALLEL_WARMUP"):
+        env.pop(key, None)
+    if not skip_long:  # web submission passes no env vars; here we exercise explicit overrides
+        env.update(SKIP_LONG="0", LR=serial_lr, WARMUP="300", PARALLEL_LR=parallel_lr, PARALLEL_WARMUP="300")
     result = subprocess.run(
         ["bash", str(ROOT / "slurm/11_e2_fusion_a100.sbatch")],
         env=env, check=True, capture_output=True, text=True, timeout=30,
