@@ -18,6 +18,7 @@ E2_OUT="${E2_OUT:-${PROJECT_DIR}/results/phase2_e2_fusion}"
 LONG_OUT_42="${LONG_OUT_42:-${PROJECT_DIR}/results/e1_500m_a100_seed42}"
 LONG_OUT_123="${LONG_OUT_123:-${PROJECT_DIR}/results/e1_500m_a100_seed123}"
 RUN_HYBRID="${RUN_HYBRID:-0}"
+SKIP_LONG="${SKIP_LONG:-0}"
 : "${LR:?Set LR from the completed tuning grid}"
 : "${WARMUP:?Set WARMUP from the completed tuning grid}"
 PARALLEL_LR="${PARALLEL_LR:-${LR}}"
@@ -112,13 +113,17 @@ for seed in 42 123; do
         fi
     fi
 
-    echo "=== Short- and Long-Horizon E2 Controls (seed ${seed}) ==="
+    echo "=== E2 Controls (seed ${seed}) ==="
     run_serial_controls "${E2_OUT}/100m_seed${seed}" --serial-run-dir "${serial_dir}"
-    run_serial_controls "${E2_OUT}/500m_seed${seed}" --checkpoints "${long_dir}/serial/${long_final}"
+    if [[ "${SKIP_LONG}" != 1 ]]; then
+        run_serial_controls "${E2_OUT}/500m_seed${seed}" --checkpoints "${long_dir}/serial/${long_final}"
+    fi
     python scripts/run_e2.py "${e2_args[@]}" --out-dir "${E2_OUT}/100m_seed${seed}" \
         --checkpoints "${parallel_dir}/${short_final}" --reverse-injection
-    python scripts/run_e2.py "${e2_args[@]}" --out-dir "${E2_OUT}/500m_seed${seed}" \
-        --checkpoints "${long_dir}/parallel/${long_final}" --reverse-injection
+    if [[ "${SKIP_LONG}" != 1 ]]; then
+        python scripts/run_e2.py "${e2_args[@]}" --out-dir "${E2_OUT}/500m_seed${seed}" \
+            --checkpoints "${long_dir}/parallel/${long_final}" --reverse-injection
+    fi
 done
 
 echo "=== Fusion Benchmark at mb16_ga2 and Batch 1 ==="

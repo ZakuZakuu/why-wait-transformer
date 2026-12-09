@@ -91,6 +91,19 @@ def test_tiny_formal_pipeline(tmp_path, configs):
         for name, weight in step_zero["model_state"].items():
             assert torch.equal(weight, init_state[name])
 
+    single = tmp_path / "single"
+    run_script(
+        "run_single.py", "--cfg", parallel, "--data-dir", data, "--out-dir", single,
+        "--init-weights", shared_init, "--max-steps", 2, "--device", "cpu",
+    )
+    for step in (0, 1, 2):
+        checkpoint = f"checkpoints/step_{step:06d}.pt"
+        paired_state = torch.load(e1 / "parallel" / checkpoint, weights_only=False)
+        single_state = torch.load(single / checkpoint, weights_only=False)
+        assert single_state["stream_state"] == paired_state["stream_state"]
+        for name, weight in paired_state["model_state"].items():
+            assert torch.equal(single_state["model_state"][name], weight)
+
     serial_checkpoints = summary["runs"]["serial"]["checkpoints"]
     resumed = tmp_path / "resumed"
     run_script(
