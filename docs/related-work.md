@@ -108,6 +108,28 @@
 
 ---
 
+## H. 主流"收敛"现象与方法学争议（2026-12-09 补充）
+
+| 工作 | 内容 | 与我们的关系 | 状态 |
+| :--- | :--- | :--- | :---: |
+| **Narang et al., EMNLP 2021**（2102.11972，Raffel 等 T5 团队） | 在 T5-base（约 220M）上，用统一代码库和统一配方复现了 40 多种 Transformer 改进：**大多数改进没有带来有意义的提升**；有效的改进多数出自同一代码库，或本身是小改动；推测收益强烈依赖实现细节。曾以 Universal Transformer 为例做过逐方法调参，25 次扫描中有 23 次仍然不如基线 | 支持"社区收敛到少数稳妥设计"的解释（用户提出的"求稳"假说）。是否包含并行块：据我所知不包含（2021 年初发表，早于 PaLM），⚠️ 需核实 | ✅ 结论 / ⚪ 列表 |
+| **Zhao et al. 2026**（2605.20798，"Most Transformer Modifications Still Do Not Transfer at 1-3B"） | 在 1.2B 和 3B 上用**统一配方（iso-recipe）**测试了 20 种 2021 年以后的改进（lr 3e-4，warmup 2000），用 3 个 seed 估计噪声基线，并做下游评测：20 种里只有 2 种通过 Bonferroni 校正，其中 1 种在 3B 上训练发散。作者**有意不做逐方法调参**（"per-method tuning reintroduces the confound we are trying to remove"），同时承认有些失败可能来自"在为恒等残差调好的固定配方下，新分支训练得更慢"（LayerScale 的例子） | **全文检索没有出现并行块**。它代表了"统一配方"派的方法学；而**我们的结果正好说明统一配方可能误判架构**：在共用 6e-4 时 Serial 赢，各自调参后 Parallel 赢。这是我们可以对话的方法学争议点 | ✅（全文已检索） |
+| **Hymba**（NVIDIA，ICLR 2025 spotlight，2411.13676） | 小模型（125M–1.5B）**同一层内 Attention 头和 SSM 头并行**处理同一输入；消融显示**并行融合优于顺序堆叠**；Hymba-1.5B 对比 Llama-3.2-3B，缓存小 11.67 倍、吞吐高 3.49 倍（ICLR 版本数字略有不同） | "层内并行"的思想在小模型混合架构中活跃，支持"小模型场景仍有价值" | 🟡 |
+| **FFN Fusion**（NVIDIA，2503.18908） | 在预训练好的 Llama-3.1-405B-Instruct 上识别连续的 FFN 层并改为并行，得到 Llama-Nemotron-Ultra-253B-Base；推理延迟快 1.71 倍；**规模越大效果越好**；作者指出"包含 Attention 和 FFN 的完整块有时也能并行化" | 并行思想以"训练后改造、面向大模型推理"的形式回归；它减少的是**层间**串行深度（有利于多卡推理），与块内并行不同 | 🟡（摘要已核实） |
+
+### Cohere Command 系列（并行块的主要现役使用者）
+
+| 模型 | 时间 | 规模 | 块结构 | 定位 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :---: |
+| Command R / R+ | 2024 | 35B / 104B 稠密 | 并行 | 企业 RAG 和工具调用 | ✅ 结构 / ⚪ 规模 |
+| Command R7B | 2024 年底 | 7B 稠密 | 并行（`cohere2`） | 低成本部署 | ✅ 结构 / ⚪ 时间 |
+| Command A | 2025 年 3 月（技术报告 2025 年 4 月） | 约 111B 稠密 | 并行 | 企业智能体，23 种语言，RAG 和工具调用；权重仅限研究用途 | ✅ |
+| Command A+ | 2026-05-20 | 218B MoE，约 25B 激活 | 并行（Attention 与 MoE 并行） | Apache 2.0 开源，支持图像输入，48 种语言，128K 上下文；W4A4 量化后可在 2 张 H100 上运行；第三方评测结果不一 | 🟡 |
+
+**解读（推测）**：Cohere 以"少量 GPU 部署企业模型"为卖点，重视推理吞吐和多卡通信；而并行块的主要收益正是张量并行下每层少一次 all-reduce。两者在逻辑上吻合，但 Cohere 没有公开说明原因。
+
+---
+
 ## Sources
 
 - PaLM: https://arxiv.org/abs/2204.02311
@@ -127,3 +149,7 @@
 - Raschka LLM Architecture Gallery: https://sebastianraschka.com/llm-architecture-gallery/
 - CS336 Lecture 3 slides (original): https://github.com/stanford-cs336/lectures/blob/main/lecture_03.pdf
 - CS336 Lecture 3 third-party notes: https://blog.rakeshraushan.org/CS336/03-architectures
+- Narang et al. 2021: https://arxiv.org/abs/2102.11972 （ACL Anthology: https://aclanthology.org/2021.emnlp-main.465/）
+- Zhao et al. 2026: https://arxiv.org/abs/2605.20798
+- Hymba: https://arxiv.org/abs/2411.13676 （code: https://github.com/NVlabs/hymba）
+- Command A+ coverage: https://ai-tldr.dev/models/command-a-plus-05-2026/ ; https://theaibench.ai/changes/drops/2026-05-20-command-a-plus/
