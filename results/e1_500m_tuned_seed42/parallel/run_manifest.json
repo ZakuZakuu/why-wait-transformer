@@ -1,0 +1,100 @@
+{
+  "run_name": "e1_parallel_500m_a100_seed42",
+  "git_commit": "7c94fc3",
+  "seed": 42,
+  "device": "cuda",
+  "gpu_name": "NVIDIA A100-PCIE-40GB",
+  "python_version": "3.11.9",
+  "torch_version": "2.11.0+cu128",
+  "num_parameters": 29893120,
+  "parallel": true,
+  "tokens_per_step": 32768,
+  "tokens_seen": 500006912,
+  "final_train_loss": 3.21988844871521,
+  "final_val_nll": 3.183534175157547,
+  "tokens_per_second": 142978.76380785383,
+  "pure_train_seconds": 3496.8419832745567,
+  "wall_total_seconds": 3547.159346028231,
+  "peak_memory_allocated_mb": 8678.73095703125,
+  "peak_memory_reserved_mb": 9238.0,
+  "checkpoints": [
+    {
+      "step": 0,
+      "tokens_seen": 0,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_000000.pt"
+    },
+    {
+      "step": 150,
+      "tokens_seen": 4915200,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_000150.pt"
+    },
+    {
+      "step": 500,
+      "tokens_seen": 16384000,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_000500.pt"
+    },
+    {
+      "step": 1500,
+      "tokens_seen": 49152000,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_001500.pt"
+    },
+    {
+      "step": 3052,
+      "tokens_seen": 100007936,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_003052.pt"
+    },
+    {
+      "step": 6000,
+      "tokens_seen": 196608000,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_006000.pt"
+    },
+    {
+      "step": 10000,
+      "tokens_seen": 327680000,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_010000.pt"
+    },
+    {
+      "step": 15259,
+      "tokens_seen": 500006912,
+      "path": "/home/u220320627/why-wait-transformer/results/e1_500m_tuned_seed42/parallel/checkpoints/step_015259.pt"
+    }
+  ],
+  "config": {
+    "run_name": "e1_parallel_500m_a100_seed42",
+    "seed": 42,
+    "model": {
+      "vocab_size": 8192,
+      "context_length": 512,
+      "d_model": 512,
+      "n_layers": 8,
+      "n_heads": 8,
+      "d_ff": 1408,
+      "parallel": true,
+      "use_sdpa": false,
+      "rope_base": 10000.0,
+      "tie_embeddings": true
+    },
+    "train": {
+      "micro_batch_size": 32,
+      "grad_accum_steps": 2,
+      "target_tokens": 500000000,
+      "eval_interval": 500,
+      "checkpoint_steps": [
+        0,
+        150,
+        500,
+        1500,
+        3052,
+        6000,
+        10000,
+        15259
+      ],
+      "lr": 0.0024,
+      "min_lr": 0.00024,
+      "warmup_steps": 300,
+      "weight_decay": 0.1,
+      "grad_clip": 1.0,
+      "precision": "bf16"
+    }
+  }
+}

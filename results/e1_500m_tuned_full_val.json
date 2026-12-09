@@ -1,0 +1,94 @@
+{
+  "val_bin": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_500m/val.bin",
+  "prefix_tokens": 262144,
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "bf16",
+  "checkpoints": [
+    {
+      "label": "500m_tuned_s42_serial",
+      "path": "results/e1_500m_tuned_seed42/serial/checkpoints/step_015259.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.1733341962099075,
+          "ppl": 23.886995660021164
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.1778566405277124,
+          "ppl": 23.995267910889638
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.1774181004726527,
+          "ppl": 23.9847473317951
+        }
+      }
+    },
+    {
+      "label": "500m_tuned_s42_parallel",
+      "path": "results/e1_500m_tuned_seed42/parallel/checkpoints/step_015259.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.183534175157547,
+          "ppl": 24.131889344874892
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.18511555018841,
+          "ppl": 24.170081101918925
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.184962204730872,
+          "ppl": 24.166375013936754
+        }
+      }
+    },
+    {
+      "label": "500m_tuned_s123_serial",
+      "path": "results/e1_500m_tuned_seed123/serial/checkpoints/step_015259.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.1752645075321198,
+          "ppl": 23.933149529534614
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.1819151407920274,
+          "ppl": 24.092850597784786
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.1812702309001577,
+          "ppl": 24.077317889247976
+        }
+      }
+    },
+    {
+      "label": "500m_tuned_s123_parallel",
+      "path": "results/e1_500m_tuned_seed123/parallel/checkpoints/step_015259.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.1981775015592575,
+          "ppl": 24.487860416744404
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.2026632488173927,
+          "ppl": 24.59795350975442
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.2022282672650886,
+          "ppl": 24.587256180492354
+        }
+      }
+    }
+  ],
+  "alpha_check": null
+}
