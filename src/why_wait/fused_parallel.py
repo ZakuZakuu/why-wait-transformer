@@ -1,4 +1,4 @@
-"""Benchmark-only projection fusion for the pure Parallel Transformer."""
+"""Benchmark-only projection fusion for Transformer blocks."""
 
 from __future__ import annotations
 
@@ -86,5 +86,82 @@ def fuse_parallel_model(model: GPTModel, *, fuse_output: bool = False) -> GPTMod
         raise ValueError("Fusion requires a pure Parallel GPTModel.")
     model.blocks = nn.ModuleList(
         FusedParallelBlock(block, fuse_output=fuse_output) for block in model.blocks
+    )
+    return model
+
+
+class GroupedFusedBlock(nn.Module):
+    """Fuse the attention and MLP input projections within their respective groups."""
+
+    def __init__(self, block: TransformerBlock) -> None:
+        super().__init__()
+        self.parallel = block.parallel
+        self.norm1 = block.norm1
+        self.norm2 = block.norm2
+        self.attention = block.attention
+        self.mlp = block.mlp
+        self.register_buffer("_folded_qkv", None, persistent=False)
+        self.register_buffer("_folded_w13", None, persistent=False)
+        self.train(block.training)
+
+    def _qkv_weight(self) -> torch.Tensor:
+        attn, gain = self.attention, self.norm1.weight
+        return torch.cat((attn.wq.weight * gain, attn.wk.weight * gain, attn.wv.weight * gain), dim=0)
+
+    def _w13_weight(self) -> torch.Tensor:
+        mlp, gain = self.mlp, self.norm2.weight
+        return torch.cat((mlp.w1.weight * gain, mlp.w3.weight * gain), dim=0)
+
+    @staticmethod
+    def _rms(x: torch.Tensor, eps: float) -> torch.Tensor:
+        x_f32 = x.float()
+        inv_rms = torch.rsqrt(x_f32.pow(2).mean(dim=-1, keepdim=True) + eps)
+        return (x_f32 * inv_rms).to(x.dtype)
+
+    @torch.no_grad()
+    def fold(self, *, dtype: torch.dtype | None = None) -> None:
+        """Snapshot the fused weights for inference after loading the desired state."""
+        if self.training:
+            raise ValueError("Call eval() before folding inference weights.")
+        self._folded_qkv = self._qkv_weight().to(dtype=dtype)
+        self._folded_w13 = self._w13_weight().to(dtype=dtype)
+
+    def train(self, mode: bool = True) -> GroupedFusedBlock:
+        super().train(mode)
+        if mode:
+            self._folded_qkv = None
+            self._folded_w13 = None
+        return self
+
+    def forward(
+        self, x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, intervene_alpha: float | None = None
+    ) -> torch.Tensor:
+        if intervene_alpha is not None:
+            raise ValueError("Fused benchmark blocks do not support interventions.")
+
+        folded = not torch.is_grad_enabled() and self._folded_qkv is not None
+        qkv_weight = self._folded_qkv if folded else self._qkv_weight()
+        attn = self.attention
+        bsz, seq_len, _ = x.shape
+        projected = F.linear(self._rms(x, self.norm1.eps), qkv_weight).chunk(3, dim=-1)
+        q, k, v = (
+            t.view(bsz, seq_len, attn.n_heads, attn.head_dim).transpose(1, 2) for t in projected
+        )
+        a = attn.wo(attn.attend(q, k, v, cos, sin))
+        residual = x + a
+        mlp_input = x if self.parallel else residual
+        w13_weight = self._folded_w13 if folded else self._w13_weight()
+        h1, h3 = F.linear(self._rms(mlp_input, self.norm2.eps), w13_weight).chunk(2, dim=-1)
+        return residual + self.mlp.w2(F.silu(h1) * h3)
+
+
+def fuse_model(model: GPTModel, mode: str) -> GPTModel:
+    """Replace blocks in place, retaining parameters and each block's routing."""
+    if mode not in ("grouped", "full_in", "full_inout"):
+        raise ValueError(f"Unknown fusion mode: {mode!r}")
+    model.blocks = nn.ModuleList(
+        FusedParallelBlock(block, fuse_output=mode == "full_inout")
+        if block.parallel and mode != "grouped" else GroupedFusedBlock(block)
+        for block in model.blocks
     )
     return model

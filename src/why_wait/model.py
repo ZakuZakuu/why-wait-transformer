@@ -26,6 +26,11 @@ class ModelConfig:
     tie_embeddings: bool = True
     # Legacy checkpoints omit this field and keep their global parallel setting.
     serial_layers: Optional[List[int]] = None
+    init_scheme: str = "normal"
+
+    def __post_init__(self) -> None:
+        if self.init_scheme not in ("normal", "residual_scaled"):
+            raise ValueError(f"Unknown init_scheme: {self.init_scheme!r}")
 
     @property
     def head_dim(self) -> int:
@@ -200,7 +205,20 @@ class GPTModel(nn.Module):
         self.register_buffer("rope_cos", cos, persistent=False)
         self.register_buffer("rope_sin", sin, persistent=False)
 
-        self.apply(self._init_weights)
+        if cfg.init_scheme == "residual_scaled" and self.blocks:
+            residual_projections = {projection for block in self.blocks
+                                    for projection in (block.attention.wo, block.mlp.w2)}
+            residual_std = 0.02 / math.sqrt(2 * cfg.n_layers)
+
+            def init_residual_scaled(module: nn.Module) -> None:
+                if module in residual_projections:
+                    nn.init.normal_(module.weight, mean=0.0, std=residual_std)
+                else:
+                    self._init_weights(module)
+
+            self.apply(init_residual_scaled)
+        else:
+            self.apply(self._init_weights)
 
     @staticmethod
     def _init_weights(module: nn.Module) -> None:

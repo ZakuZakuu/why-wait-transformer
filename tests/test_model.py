@@ -1,10 +1,11 @@
 import copy
+import math
 from dataclasses import asdict, replace
 
 import pytest
 import torch
 
-from why_wait.model import GPTModel, ModelConfig
+from why_wait.model import GPTModel, ModelConfig, RMSNorm, TransformerBlock
 from why_wait.train import load_checkpoint
 
 
@@ -19,6 +20,45 @@ def _small_cfg(parallel: bool) -> ModelConfig:
         parallel=parallel,
         use_sdpa=False,
     )
+
+
+@pytest.mark.parametrize("tie_embeddings", [False, True])
+def test_normal_init_matches_legacy_rng_sequence(tie_embeddings):
+    cfg = replace(_small_cfg(parallel=False), tie_embeddings=tie_embeddings)
+    torch.manual_seed(42)
+    expected = torch.nn.Module()
+    expected.tok_emb = torch.nn.Embedding(cfg.vocab_size, cfg.d_model)
+    expected.blocks = torch.nn.ModuleList(TransformerBlock(cfg) for _ in range(cfg.n_layers))
+    expected.final_norm = RMSNorm(cfg.d_model, eps=cfg.rms_eps)
+    expected.lm_head = torch.nn.Linear(cfg.d_model, cfg.vocab_size, bias=False)
+    if cfg.tie_embeddings:
+        expected.lm_head.weight = expected.tok_emb.weight
+    for module in expected.modules():
+        if isinstance(module, (torch.nn.Linear, torch.nn.Embedding)):
+            torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+
+    torch.manual_seed(42)
+    actual = GPTModel(cfg)
+    assert cfg.init_scheme == "normal"
+    torch.testing.assert_close(actual.state_dict(), expected.state_dict(), rtol=0, atol=0)
+
+
+def test_residual_scaled_init_changes_only_residual_projections():
+    cfg = _small_cfg(parallel=False)
+    torch.manual_seed(123)
+    normal_state = GPTModel(cfg).state_dict()
+    torch.manual_seed(123)
+    scaled_state = GPTModel(replace(cfg, init_scheme="residual_scaled")).state_dict()
+    for name, weight in normal_state.items():
+        if name.endswith(("attention.wo.weight", "mlp.w2.weight")):
+            torch.testing.assert_close(scaled_state[name], weight / math.sqrt(2 * cfg.n_layers))
+        else:
+            torch.testing.assert_close(scaled_state[name], weight, rtol=0, atol=0)
+
+
+def test_unknown_init_scheme_fails():
+    with pytest.raises(ValueError, match="init_scheme"):
+        ModelConfig(init_scheme="unknown")
 
 
 def test_serial_and_parallel_parameter_count_and_equivalence():
@@ -78,6 +118,7 @@ def test_legacy_checkpoint_without_serial_layers(tmp_path, seed, parallel):
     original = GPTModel(cfg)
     legacy_config = asdict(cfg)
     del legacy_config["serial_layers"]
+    del legacy_config["init_scheme"]
     path = tmp_path / "legacy.pt"
     torch.save({
         "model_config": legacy_config, "model_state": original.state_dict(),

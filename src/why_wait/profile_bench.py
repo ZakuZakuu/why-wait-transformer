@@ -13,13 +13,21 @@ import numpy as np
 import torch
 
 from .data import TokenStream
-from .fused_parallel import FusedParallelBlock, fuse_parallel_model
+from .fused_parallel import FusedParallelBlock, GroupedFusedBlock, fuse_model
 from .model import GPTModel, ModelConfig
 from .optimizer import AdamW, clip_grad_norm
 from .train import evaluate_nll, resolve_autocast, set_seed, sync_device
 
 
 FUSION_VARIANTS = ("serial", "parallel", "parallel_fused_in", "parallel_fused_inout")
+FUSION_MODES = {
+    "parallel_fused_in": "full_in",
+    "parallel_fused_inout": "full_inout",
+    "serial_fused": "grouped",
+    "parallel_grouped": "grouped",
+    "hybrid017_fused": "full_inout",
+}
+ALL_FUSION_VARIANTS = (*FUSION_VARIANTS, "serial_fused", "parallel_grouped", "hybrid017", "hybrid017_fused")
 
 
 @torch.inference_mode()
@@ -36,7 +44,7 @@ def measure_forward_latency(
     with resolve_autocast(device, precision):
         folded_dtype = torch.bfloat16 if device.type == "cuda" and torch.is_autocast_enabled() else None
     for block in model.blocks:
-        if isinstance(block, FusedParallelBlock):
+        if isinstance(block, (FusedParallelBlock, GroupedFusedBlock)):
             block.fold(dtype=folded_dtype)
 
     measurements = []
@@ -86,7 +94,7 @@ def run_e3_system_benchmark(
     if fusion_benchmark:
         if any(not 0 < length <= model_cfg.context_length for length in forward_lengths):
             raise ValueError("Forward lengths must be positive and fit the model context.")
-        if any(name not in FUSION_VARIANTS or (mb, ga) != (16, 2) for name, mb, ga in variants):
+        if any(name not in ALL_FUSION_VARIANTS or (mb, ga) != (16, 2) for name, mb, ga in variants):
             raise ValueError("Fusion variants must use mb16_ga2.")
         if latency_warmup < 0 or latency_runs < 1 or fusion_repeats < 1:
             raise ValueError("Fusion requires non-negative latency warmup and positive latency runs and repeats.")
@@ -113,11 +121,18 @@ def run_e3_system_benchmark(
         # Rotate which variant starts each repeat.
         name, micro_bs, grad_accum = variants[(position + repeat) % len(variants)]
         set_seed(42)
-        cfg = replace(model_cfg, parallel=name != "serial", serial_layers=None) if fusion_benchmark else model_cfg
+        cfg = model_cfg
+        if fusion_benchmark:
+            cfg = replace(
+                model_cfg,
+                parallel=name not in ("serial", "serial_fused"),
+                serial_layers=[0, 1, model_cfg.n_layers - 1]
+                if name in ("hybrid017", "hybrid017_fused") else None,
+            )
         model = GPTModel(cfg).to(device)
         model.load_state_dict(init_state_dict)
-        if fusion_benchmark and name in ("parallel_fused_in", "parallel_fused_inout"):
-            fuse_parallel_model(model, fuse_output=name == "parallel_fused_inout")
+        if fusion_benchmark and name in FUSION_MODES:
+            fuse_model(model, FUSION_MODES[name])
         optimizer = AdamW(model.parameters(), lr=lr, weight_decay=0.01)
         stream = TokenStream(train_tokens, model_cfg.context_length, micro_bs)
         ctx = resolve_autocast(device, precision)

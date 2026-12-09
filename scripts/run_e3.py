@@ -10,7 +10,7 @@ import torch
 
 from why_wait.data import load_token_bin
 from why_wait.model import GPTModel, ModelConfig
-from why_wait.profile_bench import FUSION_VARIANTS, run_e3_system_benchmark
+from why_wait.profile_bench import ALL_FUSION_VARIANTS, FUSION_VARIANTS, run_e3_system_benchmark
 from why_wait.train import set_seed
 
 
@@ -36,7 +36,13 @@ def main(argv: list[str] | None = None) -> None:
     mode.add_argument("--variants", nargs="+", type=str, help="Run only the named E3 variants")
     mode.add_argument("--fusion-benchmark", action="store_true",
                       help="Compare Serial, Parallel, and both fused modes at mb16_ga2 and batch 1")
+    parser.add_argument("--fusion-variants", nargs="+", choices=ALL_FUSION_VARIANTS,
+                        help="Select and order the variants for --fusion-benchmark")
     args = parser.parse_args(argv)
+    if args.fusion_variants is not None and not args.fusion_benchmark:
+        parser.error("--fusion-variants requires --fusion-benchmark")
+    if args.fusion_variants and len(set(args.fusion_variants)) != len(args.fusion_variants):
+        parser.error("--fusion-variants must be unique")
 
     try:
         model_doc = json.loads(args.model_cfg.read_text(encoding="utf-8"))
@@ -58,7 +64,7 @@ def main(argv: list[str] | None = None) -> None:
             variants = [variant for variant in variants if variant[0] in requested]
         fusion_options = {}
         if args.fusion_benchmark:
-            variants = [(name, 16, 2) for name in FUSION_VARIANTS]
+            variants = [(name, 16, 2) for name in (args.fusion_variants or FUSION_VARIANTS)]
             fusion_options = {
                 "forward_lengths": (128, 512),
                 "latency_warmup": args.latency_warmup,

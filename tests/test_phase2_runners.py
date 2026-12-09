@@ -4,6 +4,7 @@ from pathlib import Path
 from statistics import median
 
 import numpy as np
+import pytest
 import torch
 
 from test_formal_runners import read_json, run_script
@@ -55,27 +56,29 @@ def test_fusion_benchmark_reports_training_and_forward_latency(tmp_path):
             )
 
 
-def test_fusion_cli_overrides_latency_and_repeat_counts(tmp_path):
+@pytest.mark.parametrize("requested", [(), ("hybrid017_fused", "serial_fused", "parallel_grouped", "hybrid017")])
+def test_fusion_cli_overrides_latency_and_repeat_counts(tmp_path, requested):
     context_length = 512
     model_cfg = tmp_path / "model.json"
     model_cfg.write_text(json.dumps({
         "vocab_size": 16, "context_length": context_length, "d_model": 4,
-        "n_layers": 1, "n_heads": 1, "d_ff": 8,
+        "n_layers": 3 if requested else 1, "n_heads": 1, "d_ff": 8,
     }), encoding="utf-8")
     tokens = np.arange(32 * context_length + 1, dtype=np.uint16) % 16
     tokens.tofile(tmp_path / "train.bin")
     tokens.tofile(tmp_path / "val.bin")
     out_dir = tmp_path / "fusion"
 
+    fusion_variants = ("--fusion-variants", *requested) if requested else ()
     run_script(
         "run_e3.py", "--model-cfg", model_cfg, "--data-dir", tmp_path, "--out-dir", out_dir,
         "--device", "cpu", "--precision", "fp32", "--use-sdpa", "--fusion-benchmark",
         "--warmup-steps", 0, "--measure-steps", 1, "--latency-warmup", 2, "--latency-runs", 1,
-        "--fusion-repeats", 1,
+        "--fusion-repeats", 1, *fusion_variants,
     )
 
     rows = read_json(out_dir / "e3_fusion_bench.json")["rows"]
-    assert [row["variant"] for row in rows] == list(FUSION_VARIANTS)
+    assert [row["variant"] for row in rows] == list(requested or FUSION_VARIANTS)
     for row in rows:
         assert row["repeat"] == 0
         assert [measurement["seq_len"] for measurement in row["forward_latency"]] == [128, 512]
