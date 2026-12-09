@@ -1,0 +1,458 @@
+{
+  "rows": [
+    {
+      "variant": "serial",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 201843.03603209573,
+      "peak_memory_allocated_mb": 3205.92431640625,
+      "val_nll": 7.226583003997803,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_serial.txt",
+      "use_sdpa": true,
+      "repeat": 0,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.075482212007046,
+          "p10_ms": 8.037175051867962,
+          "p90_ms": 8.127866964787245,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.205758407711983,
+          "p10_ms": 8.1516626290977,
+          "p90_ms": 8.284949883818626,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 185693.56709731297,
+      "peak_memory_allocated_mb": 3080.04931640625,
+      "val_nll": 6.7930121421813965,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel.txt",
+      "use_sdpa": true,
+      "repeat": 0,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.040369022637606,
+          "p10_ms": 7.9781812615692616,
+          "p90_ms": 8.117455337196589,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.173735812306404,
+          "p10_ms": 8.12497055158019,
+          "p90_ms": 8.264042157679796,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_in",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 216749.909275327,
+      "peak_memory_allocated_mb": 2696.92431640625,
+      "val_nll": 6.817491888999939,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_fused_in.txt",
+      "use_sdpa": true,
+      "repeat": 0,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.538519937545061,
+          "p10_ms": 5.5061169900000095,
+          "p90_ms": 5.595604050904512,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.611816421151161,
+          "p10_ms": 5.585327558219433,
+          "p90_ms": 5.65826864913106,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_inout",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 219160.4812064799,
+      "peak_memory_allocated_mb": 2692.17431640625,
+      "val_nll": 6.820590138435364,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_fused_inout.txt",
+      "use_sdpa": true,
+      "repeat": 0,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.189784336835146,
+          "p10_ms": 5.165212415158749,
+          "p90_ms": 5.236510839313269,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.16221858561039,
+          "p10_ms": 5.139894224703312,
+          "p90_ms": 5.2002620883286,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 183993.6463779571,
+      "peak_memory_allocated_mb": 3081.42431640625,
+      "val_nll": 6.829044222831726,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_repeat1.txt",
+      "use_sdpa": true,
+      "repeat": 1,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.00522044301033,
+          "p10_ms": 7.941395975649357,
+          "p90_ms": 8.0779192969203,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.087980560958385,
+          "p10_ms": 8.037417847663164,
+          "p90_ms": 8.175219222903252,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_in",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 214456.56765107473,
+      "peak_memory_allocated_mb": 2693.17431640625,
+      "val_nll": 6.8237574100494385,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_fused_in_repeat1.txt",
+      "use_sdpa": true,
+      "repeat": 1,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.513277370482683,
+          "p10_ms": 5.479646194726229,
+          "p90_ms": 5.563226342201233,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.568213295191526,
+          "p10_ms": 5.5513035506010056,
+          "p90_ms": 5.593917705118656,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_inout",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 217100.3353643026,
+      "peak_memory_allocated_mb": 2690.54931640625,
+      "val_nll": 6.805559158325195,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_fused_inout_repeat1.txt",
+      "use_sdpa": true,
+      "repeat": 1,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.180791020393372,
+          "p10_ms": 5.160123016685247,
+          "p90_ms": 5.210399534553289,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.149907898157835,
+          "p10_ms": 5.127246677875519,
+          "p90_ms": 5.184062570333481,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "serial",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 184013.88630629386,
+      "peak_memory_allocated_mb": 3209.42431640625,
+      "val_nll": 7.225918292999268,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_serial_repeat1.txt",
+      "use_sdpa": true,
+      "repeat": 1,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.130625821650028,
+          "p10_ms": 8.061313349753618,
+          "p90_ms": 8.192352578043938,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.231041952967644,
+          "p10_ms": 8.195723034441471,
+          "p90_ms": 8.281711675226688,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_in",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 214374.47995336796,
+      "peak_memory_allocated_mb": 2693.17431640625,
+      "val_nll": 6.826457262039185,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_fused_in_repeat2.txt",
+      "use_sdpa": true,
+      "repeat": 2,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.560076329857111,
+          "p10_ms": 5.532679054886103,
+          "p90_ms": 5.59501126408577,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.629085004329681,
+          "p10_ms": 5.602043867111206,
+          "p90_ms": 5.6620207615196705,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_inout",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 218005.42114484293,
+      "peak_memory_allocated_mb": 2690.04931640625,
+      "val_nll": 6.808125376701355,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_fused_inout_repeat2.txt",
+      "use_sdpa": true,
+      "repeat": 2,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.1440950483083725,
+          "p10_ms": 5.116850044578314,
+          "p90_ms": 5.187684018164873,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.12360455468297,
+          "p10_ms": 5.099838320165873,
+          "p90_ms": 5.157842580229044,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "serial",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 186222.89877601614,
+      "peak_memory_allocated_mb": 3207.17431640625,
+      "val_nll": 7.226731538772583,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_serial_repeat2.txt",
+      "use_sdpa": true,
+      "repeat": 2,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.047814015299082,
+          "p10_ms": 8.002898003906012,
+          "p90_ms": 8.109417650848627,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.177498821169138,
+          "p10_ms": 8.134120609611273,
+          "p90_ms": 8.23743399232626,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "micro_batch_size": 16,
+      "grad_accum_steps": 2,
+      "effective_batch_seqs": 32,
+      "tokens_per_second": 186311.48855802207,
+      "peak_memory_allocated_mb": 3080.17431640625,
+      "val_nll": 6.804437637329102,
+      "profile_summary_path": "/home/u220320627/why-wait-transformer/results/phase2_e2_fusion/fusion_sdpa/profile_parallel_repeat2.txt",
+      "use_sdpa": true,
+      "repeat": 2,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.011430501937866,
+          "p10_ms": 7.967923674732447,
+          "p90_ms": 8.06346544995904,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.139105048030615,
+          "p10_ms": 8.086659479886293,
+          "p90_ms": 8.190337475389242,
+          "warmup_runs": 20,
+          "measured_runs": 200
+        }
+      ]
+    }
+  ],
+  "summary": [
+    {
+      "variant": "serial",
+      "use_sdpa": true,
+      "median_tokens_per_second": 186222.89877601614,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.075482212007046
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.205758407711983
+        }
+      ]
+    },
+    {
+      "variant": "parallel",
+      "use_sdpa": true,
+      "median_tokens_per_second": 185693.56709731297,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 8.011430501937866
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 8.139105048030615
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_in",
+      "use_sdpa": true,
+      "median_tokens_per_second": 214456.56765107473,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.538519937545061
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.611816421151161
+        }
+      ]
+    },
+    {
+      "variant": "parallel_fused_inout",
+      "use_sdpa": true,
+      "median_tokens_per_second": 218005.42114484293,
+      "forward_latency": [
+        {
+          "batch_size": 1,
+          "seq_len": 128,
+          "median_ms": 5.180791020393372
+        },
+        {
+          "batch_size": 1,
+          "seq_len": 512,
+          "median_ms": 5.149907898157835
+        }
+      ]
+    }
+  ]
+}
