@@ -83,7 +83,7 @@ tar() {{ mock tar "$@"; command tar "$@"; }}
 ''', encoding="utf-8",
     )
     script = ROOT / "slurm/14_final_batch_a100.sbatch"
-    assert {"#SBATCH --gres=gpu:a100:2", "#SBATCH --cpus-per-task=8", "#SBATCH --time=20:00:00"} <= set(
+    assert {"#SBATCH --gres=gpu:a100:1", "#SBATCH --cpus-per-task=4", "#SBATCH --time=23:00:00"} <= set(
         script.read_text(encoding="utf-8").splitlines()
     )
     env = {"HOME": str(tmp_path), "PATH": f"{venv}{os.pathsep}/usr/bin:/bin"}
@@ -112,10 +112,9 @@ tar() {{ mock tar "$@"; command tar "$@"; }}
         index = args.index("--fusion-variants") + 1
         assert args[index:index + 8] == variants
         assert ("--use-sdpa" in args) == (attention == "sdpa")
-    assert calls[5] == ["torchrun", "0,1", [
-        "--standalone", "--nproc_per_node", "2", "scripts/comm_bench.py", "--out-json", f"{out}/comm_bench.json",
-        "--fusion-json", f"{out}/fusion_v2_eager/e3_fusion_bench.json", f"{out}/fusion_v2_sdpa/e3_fusion_bench.json",
-    ]]
+    # Single-GPU partition: no torchrun / communication benchmark, everything on the one GPU.
+    assert not any(command == "torchrun" for command, _, _ in calls)
+    assert {gpu for command, gpu, args in calls if command == "python"} == {"0"}
 
     width_recipes = [
         (f"width_d{width}/lr{lr}_seed42/{arm}", width, lr, 42, arm)
@@ -143,12 +142,11 @@ tar() {{ mock tar "$@"; command tar "$@"; }}
 
     training = [(gpu, args) for command, gpu, args in calls if command == "python" and args[0] == "scripts/run_single.py"]
     assert len(training) == 32
-    assert [value(args, "--out-dir") for gpu, args in training if gpu == "1"] == [
-        f"{out}/{run}" for run, *_ in main_recipes
-    ]
-    gpu0_runs = [value(args, "--out-dir") for gpu, args in training if gpu == "0"]
-    assert set(gpu0_runs) == {f"{out}/{run}" for run, *_ in width_recipes + seed7_recipes}
-    assert gpu0_runs[-2:] == [f"{out}/{run}" for run, *_ in seed7_recipes]
+    order = [value(args, "--out-dir") for _, args in training]
+    # Main stream first (in its fixed order), then the width sweep, then seed 7.
+    assert order[:len(main_recipes)] == [f"{out}/{run}" for run, *_ in main_recipes]
+    assert set(order[len(main_recipes):-2]) == {f"{out}/{run}" for run, *_ in width_recipes}
+    assert order[-2:] == [f"{out}/{run}" for run, *_ in seed7_recipes]
     by_run = {value(args, "--out-dir"): args for _, args in training}
     audits_expected = {group: set() for group in ("width", "500m", "hybrid", "seed7", "resinit")}
     for run, width, lr, seed, arm in width_recipes:
@@ -197,7 +195,7 @@ tar() {{ mock tar "$@"; command tar "$@"; }}
         *(('0', f'{out}/inits/width_d{width}_seed{seed}/shared_init.pt', str(seed))
           for width in (256, 768) for seed in (42, 123)),
         ("0", f"{out}/inits/seed7/shared_init.pt", "7"),
-        *(("1", f"{out}/inits/resinit_seed{seed}/shared_init.pt", str(seed)) for seed in (42, 123)),
+        *(("0", f"{out}/inits/resinit_seed{seed}/shared_init.pt", str(seed)) for seed in (42, 123)),
     }
     for _, args in inits:
         cfg = read_json(project / value(args, "--cfg"))
@@ -206,10 +204,9 @@ tar() {{ mock tar "$@"; command tar "$@"; }}
     audits = {value(args, "--out-json"): (gpu, args) for command, gpu, args in calls
               if command == "python" and args[0] == "scripts/eval_full_val.py"}
     assert set(audits) == {f"{out}/full_val_{group}.json" for group in audits_expected}
-    audit_gpu = {"width": "0", "seed7": "0", "500m": "1", "hybrid": "1", "resinit": "1"}
     for group, checkpoints in audits_expected.items():
         gpu, args = audits[f"{out}/full_val_{group}.json"]
-        assert gpu == audit_gpu[group]
+        assert gpu == "0"
         assert set(args[args.index("--checkpoints") + 1:]) == checkpoints
         assert value(args, "--batch-size") == "32" and value(args, "--prefix-tokens") == "262144"
         assert value(args, "--data-dir") == (data_long if group == "500m" else data_short)

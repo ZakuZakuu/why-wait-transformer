@@ -1,11 +1,11 @@
 #!/bin/bash
 #SBATCH --job-name=ww-phase3-final
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:a100:2
+#SBATCH --gres=gpu:a100:1
 #SBATCH --nodes=1
 #SBATCH --ntasks-per-node=1
-#SBATCH --cpus-per-task=8
-#SBATCH --time=20:00:00
+#SBATCH --cpus-per-task=4
+#SBATCH --time=23:00:00
 
 set -euo pipefail
 
@@ -16,7 +16,10 @@ DATA_500M="${DATA_500M:-${PROJECT_DIR}/data/prepared_fineweb_500m}"
 E1_INIT_ROOT="${E1_INIT_ROOT:-results}"
 OUT=results/phase3
 ARCHIVE="${ARCHIVE:-${HOME}/phase3_final_results.tar.gz}"
-IFS=, read -r GPU0 GPU1 <<< "${CUDA_VISIBLE_DEVICES:-0,1}"
+# The gpu partition allows only 1 GPU per job (and one submitted job per user), so
+# everything runs sequentially on the single allocated GPU.
+GPU0="${CUDA_VISIBLE_DEVICES:-0}"
+GPU1="${GPU0}"
 export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
 
 cd "${PROJECT_DIR}"
@@ -41,7 +44,7 @@ phase() {
     date
 }
 
-phase 'Phase 0: fusion and communication benchmarks'
+phase 'Phase 0: fusion benchmark'
 hostname
 nvidia-smi --query-gpu=name,memory.total --format=csv || true
 bench_failed=0
@@ -64,12 +67,8 @@ for attention in eager sdpa; do
         bench_failed=1
     fi
 done
-comm_args=()
-if ((${#fusion_json[@]})); then
-    comm_args=(--fusion-json "${fusion_json[@]}")
-fi
-CUDA_VISIBLE_DEVICES="${GPU0},${GPU1}" torchrun --standalone --nproc_per_node 2 scripts/comm_bench.py \
-    --out-json "${OUT}/comm_bench.json" "${comm_args[@]}" || bench_failed=1
+# The 2-GPU all-reduce benchmark (Amendment 2, 0b) is not run: the partition allows 1 GPU per job.
+echo "Skipping 2-GPU communication benchmark (partition limit: 1 GPU per job)."
 
 record_run() {
     local state=$1 label=$2
@@ -255,16 +254,13 @@ main_stream() {
     return "${stream_failed}"
 }
 
-phase 'Phase 1: two training streams'
+phase 'Phase 1: training (500M/hybrid/resinit stream, then width sweep + seed 7), one GPU'
 : > "${OUT}/logs/stream0_status.tsv"
 : > "${OUT}/logs/stream1_status.tsv"
-CUDA_VISIBLE_DEVICES="${GPU0}" width_stream > "${OUT}/logs/stream0.log" 2>&1 &
-pid0=$!
-CUDA_VISIBLE_DEVICES="${GPU1}" main_stream > "${OUT}/logs/stream1.log" 2>&1 &
-pid1=$!
 rc0=0 rc1=0
-wait "${pid0}" || rc0=$?
-wait "${pid1}" || rc1=$?
+CUDA_VISIBLE_DEVICES="${GPU1}" main_stream > "${OUT}/logs/stream1.log" 2>&1 || rc1=$?
+phase 'Phase 1b: width sweep and seed 7'
+CUDA_VISIBLE_DEVICES="${GPU0}" width_stream > "${OUT}/logs/stream0.log" 2>&1 || rc0=$?
 
 phase 'Phase 2: full validation and archive'
 {
@@ -301,23 +297,12 @@ audit() {
     fi
 }
 
-# Two audit chains run concurrently, one per GPU; each subshell reports failure via its exit code.
-(
-    audit "${GPU0}" width "${DATA_100M}" "${short_final}" "${OUT}"/width_d*/lr*_seed*/*
-    audit "${GPU0}" seed7 "${DATA_100M}" "${short_final}" "${OUT}"/seed7/{serial,parallel}
-    exit "${audit_failed}"
-) &
-audit_pid0=$!
-(
-    audit "${GPU1}" 500m "${DATA_500M}" "${long_final}" "${OUT}"/e1_500m_parallel_lr*_seed*
-    # The 500M dataset extension copies the original val.bin byte for byte.
-    audit "${GPU1}" hybrid "${DATA_100M}" "${short_final}" "${OUT}"/hybrid017/lr*_seed* "${OUT}"/hybrid017_500m_lr*_seed*
-    audit "${GPU1}" resinit "${DATA_100M}" "${short_final}" "${OUT}"/resinit_seed*/{serial,parallel}
-    exit "${audit_failed}"
-) &
-audit_pid1=$!
-wait "${audit_pid0}" || audit_failed=1
-wait "${audit_pid1}" || audit_failed=1
+audit "${GPU0}" width "${DATA_100M}" "${short_final}" "${OUT}"/width_d*/lr*_seed*/*
+audit "${GPU0}" 500m "${DATA_500M}" "${long_final}" "${OUT}"/e1_500m_parallel_lr*_seed*
+# The 500M dataset extension copies the original val.bin byte for byte.
+audit "${GPU0}" hybrid "${DATA_100M}" "${short_final}" "${OUT}"/hybrid017/lr*_seed* "${OUT}"/hybrid017_500m_lr*_seed*
+audit "${GPU0}" seed7 "${DATA_100M}" "${short_final}" "${OUT}"/seed7/{serial,parallel}
+audit "${GPU0}" resinit "${DATA_100M}" "${short_final}" "${OUT}"/resinit_seed*/{serial,parallel}
 
 tar --exclude='*.pt' -czf "${ARCHIVE}" "${OUT}"
 ls -lh "${ARCHIVE}"
