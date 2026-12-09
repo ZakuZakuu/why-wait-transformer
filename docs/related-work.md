@@ -57,7 +57,8 @@
 | Sonkar & Baraniuk (PAF) | RoBERTa/BERT-large | 从串行初始化后改并行，GLUE 六任务表现几乎相同 | 🟡 |
 
 **要点**：
-- 文献对"并行块是否损失质量"**结论相互矛盾**，且普遍缺少干净的受控消融（CS336 第三方笔记也评论"evidence is mixed since clean ablations are scarce"）。
+- 文献对"并行块是否损失质量"**结论相互矛盾**，且普遍缺少干净的受控消融。⚠️ 出处更正：这一评论**不是** CS336 课程原文，而来自第三方笔记（blog.rakeshraushan.org："evidence is mixed since clean ablations are scarce"）🟡；JHU CSCI 601-771 课件有类似说法（"no extremely serious ablations"，仅经搜索摘要核实）🟡。
+- **CS336 Lecture 3 原始幻灯片**（`stanford-cs336/lectures/lecture_03.pdf`，第 27–29 页）✅ 原文为："A few models (GPTJ, PaLM, GPT-NeoX) do parallel layers. Originally in GPT-J" / "If implemented right, LayerNorm can be shared, and matrix multiplies can be fused" / "Recent Models: Cohere Command A, Falcon 2 11B, Command R+"；总结页："Serial vs parallel layers: Most models now use serial layers"。幻灯片**没有**解释原因，也没有评价消融证据。
 - **可能的新视角（待我们实验支持）**：我们在 100M 观察到 warmup 150→300 会翻转胜负。如果在公平调参后这一点仍成立，"配方敏感性"可能是文献结论互相矛盾的原因之一。⚠️ 这是假设，不能写成结论。
 
 ---
@@ -91,7 +92,7 @@
 ## F. 现代软件栈背景（支撑 E3 的"收益随环境变化"论点）⚪
 
 - Megatron-LM（Shoeybi et al., 2019, 1909.08053）：张量并行中每个子层一次 all-reduce 的来源。
-- FlashAttention（Dao et al., 2022, 2205.14135）：Attention 融合，对应我们 E3 的 SDPA 对照（+51.3%）。
+- FlashAttention（Dao et al., 2022, 2205.14135）：Attention 融合，对应我们 E3 的 SDPA 对照（+51.3%）。⚠️ 它只加速 `softmax(QKᵀ)V` 内核，与并行块**互补而非替代**（Falcon/Cohere 同时使用两者）；Attention 变快后，投影矩阵乘占比上升，融合投影的相对收益可能反而变大。由 Slurm 11（eager vs SDPA 下的融合提速）检验。
 - MQA（Shazeer, 2019, 1911.02150）/ GQA（Ainslie et al., 2023, 2305.13245）：自回归解码受显存带宽限制。
 - Llama（Touvron et al., 2023, 2302.13971）：串行 pre-norm + RMSNorm + SwiGLU + RoPE，成为之后开源模型的模板。
 
@@ -124,4 +125,5 @@
 - Activation patching: https://arxiv.org/abs/2404.15255
 - HF transformers: `models/cohere/modeling_cohere.py`, `models/cohere2/modeling_cohere2.py`, `models/falcon/configuration_falcon.py`, `models/gpt_oss/modeling_gpt_oss.py`
 - Raschka LLM Architecture Gallery: https://sebastianraschka.com/llm-architecture-gallery/
+- CS336 Lecture 3 slides (original): https://github.com/stanford-cs336/lectures/blob/main/lecture_03.pdf
 - CS336 Lecture 3 third-party notes: https://blog.rakeshraushan.org/CS336/03-architectures
