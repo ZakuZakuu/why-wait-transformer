@@ -1,0 +1,12 @@
+ok	e1_500m_parallel_lr1.2e-3_seed42
+ok	e1_500m_parallel_lr1.2e-3_seed123
+ok	hybrid017/lr1.2e-3_seed42
+ok	hybrid017/lr1.2e-3_seed123
+ok	hybrid017/lr2.4e-3_seed42
+ok	hybrid017/lr2.4e-3_seed123
+ok	hybrid017_500m_lr1.2e-3_seed42
+ok	hybrid017_500m_lr1.2e-3_seed123
+ok	resinit_seed42/serial
+ok	resinit_seed42/parallel
+ok	resinit_seed123/serial
+ok	resinit_seed123/parallel

@@ -1,0 +1,59 @@
+{
+  "run_name": "resinit_seed123_serial",
+  "git_commit": "e3fd518",
+  "seed": 123,
+  "device": "cuda",
+  "gpu_name": "NVIDIA A100-PCIE-40GB",
+  "python_version": "3.11.9",
+  "torch_version": "2.11.0+cu128",
+  "num_parameters": 29893120,
+  "parallel": false,
+  "tokens_per_step": 32768,
+  "tokens_seen": 100007936,
+  "final_train_loss": 3.6513904333114624,
+  "final_val_nll": 3.593707323074341,
+  "tokens_per_second": 142203.10106091533,
+  "pure_train_seconds": 703.0449213422835,
+  "wall_total_seconds": 721.5746041154489,
+  "peak_memory_allocated_mb": 8934.73095703125,
+  "peak_memory_reserved_mb": 9462.0,
+  "checkpoints": [
+    {
+      "step": 3052,
+      "tokens_seen": 100007936,
+      "path": "/home/u220320627/why-wait-transformer/results/phase3/resinit_seed123/serial/checkpoints/step_003052.pt"
+    }
+  ],
+  "config": {
+    "run_name": "resinit_seed123_serial",
+    "seed": 123,
+    "model": {
+      "vocab_size": 8192,
+      "context_length": 512,
+      "d_model": 512,
+      "n_layers": 8,
+      "n_heads": 8,
+      "d_ff": 1408,
+      "parallel": false,
+      "use_sdpa": false,
+      "rope_base": 10000.0,
+      "tie_embeddings": true,
+      "init_scheme": "residual_scaled"
+    },
+    "train": {
+      "micro_batch_size": 32,
+      "grad_accum_steps": 2,
+      "target_tokens": 100000000,
+      "eval_interval": 250,
+      "checkpoint_steps": [
+        3052
+      ],
+      "lr": 0.0012,
+      "min_lr": 0.00012,
+      "warmup_steps": 300,
+      "weight_decay": 0.1,
+      "grad_clip": 1.0,
+      "precision": "bf16"
+    }
+  }
+}

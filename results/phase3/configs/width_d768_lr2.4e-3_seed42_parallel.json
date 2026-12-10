@@ -1,0 +1,31 @@
+{
+  "run_name": "width_d768_lr2.4e-3_seed42_parallel",
+  "seed": 42,
+  "model": {
+    "vocab_size": 8192,
+    "context_length": 512,
+    "d_model": 768,
+    "n_layers": 8,
+    "n_heads": 12,
+    "d_ff": 2112,
+    "parallel": true,
+    "use_sdpa": false,
+    "rope_base": 10000.0,
+    "tie_embeddings": true
+  },
+  "train": {
+    "micro_batch_size": 32,
+    "grad_accum_steps": 2,
+    "target_tokens": 100000000,
+    "eval_interval": 250,
+    "checkpoint_steps": [
+      3052
+    ],
+    "lr": 0.0024,
+    "min_lr": 0.00024,
+    "warmup_steps": 300,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "precision": "bf16"
+  }
+}

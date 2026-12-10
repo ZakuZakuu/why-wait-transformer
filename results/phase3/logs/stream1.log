@@ -1,0 +1,26 @@
+Run manifest written to results/phase3/e1_500m_parallel_lr1.2e-3_seed42/run_manifest.json
+ok	e1_500m_parallel_lr1.2e-3_seed42
+Run manifest written to results/phase3/e1_500m_parallel_lr1.2e-3_seed123/run_manifest.json
+ok	e1_500m_parallel_lr1.2e-3_seed123
+Run manifest written to results/phase3/hybrid017/lr1.2e-3_seed42/run_manifest.json
+ok	hybrid017/lr1.2e-3_seed42
+Run manifest written to results/phase3/hybrid017/lr1.2e-3_seed123/run_manifest.json
+ok	hybrid017/lr1.2e-3_seed123
+Run manifest written to results/phase3/hybrid017/lr2.4e-3_seed42/run_manifest.json
+ok	hybrid017/lr2.4e-3_seed42
+Run manifest written to results/phase3/hybrid017/lr2.4e-3_seed123/run_manifest.json
+ok	hybrid017/lr2.4e-3_seed123
+Run manifest written to results/phase3/hybrid017_500m_lr1.2e-3_seed42/run_manifest.json
+ok	hybrid017_500m_lr1.2e-3_seed42
+Run manifest written to results/phase3/hybrid017_500m_lr1.2e-3_seed123/run_manifest.json
+ok	hybrid017_500m_lr1.2e-3_seed123
+Shared init written to results/phase3/inits/resinit_seed42/shared_init.pt
+Run manifest written to results/phase3/resinit_seed42/serial/run_manifest.json
+ok	resinit_seed42/serial
+Run manifest written to results/phase3/resinit_seed42/parallel/run_manifest.json
+ok	resinit_seed42/parallel
+Shared init written to results/phase3/inits/resinit_seed123/shared_init.pt
+Run manifest written to results/phase3/resinit_seed123/serial/run_manifest.json
+ok	resinit_seed123/serial
+Run manifest written to results/phase3/resinit_seed123/parallel/run_manifest.json
+ok	resinit_seed123/parallel

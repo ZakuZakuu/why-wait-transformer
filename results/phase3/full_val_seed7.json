@@ -1,0 +1,52 @@
+{
+  "val_bin": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_100m/val.bin",
+  "prefix_tokens": 262144,
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "bf16",
+  "checkpoints": [
+    {
+      "label": "seed7_serial",
+      "path": "results/phase3/seed7/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.617162749171257,
+          "ppl": 37.2317819183434
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.6215691614471024,
+          "ppl": 37.39620248560416
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.62114187298399,
+          "ppl": 37.38022693304556
+        }
+      }
+    },
+    {
+      "label": "seed7_parallel",
+      "path": "results/phase3/seed7/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.5238006561994553,
+          "ppl": 33.913075778583845
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.5297942385577517,
+          "ppl": 34.11694694027954
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.5292130426927044,
+          "ppl": 34.0971240728321
+        }
+      }
+    }
+  ],
+  "alpha_check": null
+}

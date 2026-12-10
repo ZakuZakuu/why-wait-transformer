@@ -1,0 +1,45 @@
+Shared init written to results/phase3/inits/width_d256_seed42/shared_init.pt
+Run manifest written to results/phase3/width_d256/lr1.2e-3_seed42/serial/run_manifest.json
+ok	width_d256/lr1.2e-3_seed42/serial
+Run manifest written to results/phase3/width_d256/lr1.2e-3_seed42/parallel/run_manifest.json
+ok	width_d256/lr1.2e-3_seed42/parallel
+Run manifest written to results/phase3/width_d256/lr2.4e-3_seed42/serial/run_manifest.json
+ok	width_d256/lr2.4e-3_seed42/serial
+Run manifest written to results/phase3/width_d256/lr2.4e-3_seed42/parallel/run_manifest.json
+ok	width_d256/lr2.4e-3_seed42/parallel
+Run manifest written to results/phase3/width_d256/lr4.8e-3_seed42/serial/run_manifest.json
+ok	width_d256/lr4.8e-3_seed42/serial
+Run manifest written to results/phase3/width_d256/lr4.8e-3_seed42/parallel/run_manifest.json
+ok	width_d256/lr4.8e-3_seed42/parallel
+Run manifest written to results/phase3/width_d256/lr9.6e-3_seed42/serial/run_manifest.json
+ok	width_d256/lr9.6e-3_seed42/serial
+Run manifest written to results/phase3/width_d256/lr9.6e-3_seed42/parallel/run_manifest.json
+ok	width_d256/lr9.6e-3_seed42/parallel
+Shared init written to results/phase3/inits/width_d768_seed42/shared_init.pt
+Run manifest written to results/phase3/width_d768/lr6e-4_seed42/serial/run_manifest.json
+ok	width_d768/lr6e-4_seed42/serial
+Run manifest written to results/phase3/width_d768/lr6e-4_seed42/parallel/run_manifest.json
+ok	width_d768/lr6e-4_seed42/parallel
+Run manifest written to results/phase3/width_d768/lr1.2e-3_seed42/serial/run_manifest.json
+ok	width_d768/lr1.2e-3_seed42/serial
+Run manifest written to results/phase3/width_d768/lr1.2e-3_seed42/parallel/run_manifest.json
+ok	width_d768/lr1.2e-3_seed42/parallel
+Run manifest written to results/phase3/width_d768/lr2.4e-3_seed42/serial/run_manifest.json
+ok	width_d768/lr2.4e-3_seed42/serial
+Run manifest written to results/phase3/width_d768/lr2.4e-3_seed42/parallel/run_manifest.json
+ok	width_d768/lr2.4e-3_seed42/parallel
+Shared init written to results/phase3/inits/width_d256_seed123/shared_init.pt
+Run manifest written to results/phase3/width_d256/lr4.8e-3_seed123/serial/run_manifest.json
+ok	width_d256/lr4.8e-3_seed123/serial
+Run manifest written to results/phase3/width_d256/lr4.8e-3_seed123/parallel/run_manifest.json
+ok	width_d256/lr4.8e-3_seed123/parallel
+Shared init written to results/phase3/inits/width_d768_seed123/shared_init.pt
+Run manifest written to results/phase3/width_d768/lr1.2e-3_seed123/serial/run_manifest.json
+ok	width_d768/lr1.2e-3_seed123/serial
+Run manifest written to results/phase3/width_d768/lr1.2e-3_seed123/parallel/run_manifest.json
+ok	width_d768/lr1.2e-3_seed123/parallel
+Shared init written to results/phase3/inits/seed7/shared_init.pt
+Run manifest written to results/phase3/seed7/serial/run_manifest.json
+ok	seed7/serial
+Run manifest written to results/phase3/seed7/parallel/run_manifest.json
+ok	seed7/parallel

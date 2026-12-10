@@ -1,0 +1,94 @@
+{
+  "val_bin": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_100m/val.bin",
+  "prefix_tokens": 262144,
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "bf16",
+  "checkpoints": [
+    {
+      "label": "resinit_seed123_serial",
+      "path": "results/phase3/resinit_seed123/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.593707323074341,
+          "ppl": 36.36865666523268
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.596012646719913,
+          "ppl": 36.4525949046305
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.595789100184585,
+          "ppl": 36.44444696409172
+        }
+      }
+    },
+    {
+      "label": "resinit_seed42_serial",
+      "path": "results/phase3/resinit_seed42/serial/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.587783694267273,
+          "ppl": 36.15385906166473
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.590028513197931,
+          "ppl": 36.235109090584544
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.589810833786473,
+          "ppl": 36.22722231178942
+        }
+      }
+    },
+    {
+      "label": "resinit_seed123_parallel",
+      "path": "results/phase3/resinit_seed123/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.5622794777154922,
+          "ppl": 35.24344229317147
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.5643442973194506,
+          "ppl": 35.31628882532157
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.564144072388158,
+          "ppl": 35.30921833168618
+        }
+      }
+    },
+    {
+      "label": "resinit_seed42_parallel",
+      "path": "results/phase3/resinit_seed42/parallel/checkpoints/step_003052.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.557908222079277,
+          "ppl": 35.089720420982715
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.563661629721622,
+          "ppl": 35.29218776670686
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.563103723526001,
+          "ppl": 35.27250352798473
+        }
+      }
+    }
+  ],
+  "alpha_check": null
+}
