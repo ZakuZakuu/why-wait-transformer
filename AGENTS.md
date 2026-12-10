@@ -13,7 +13,7 @@ These rules apply to all coding agents (Antigravity, Codex CLI, etc.) working in
   - **E4 (optional, inference-only)**: Lightweight prefix/repetition probe if time permits.
 - **Explicitly out of scope (DO NOT implement or expand into)**:
   - Cross-depth full pretraining, multi-GPU distributed training, CUDA Streams / custom operator fusion, custom Triton kernels, large downstream benchmark suites, or 0.5B-scale training.
-- **Approved exceptions (2026-12-09, Amendment 2)**: a 2-GPU NCCL all-reduce **communication-only** microbenchmark (no distributed training; run on a 2×A30 pair via `slurm/15_comm_bench_a30.sbatch`, because the A100 `gpu` partition allows 1 GPU per job), a width sweep up to d_model 768 (~64M params, 100M tokens), and benchmark-only `serial_fused` / `parallel_grouped` / hybrid fusion variants built from plain `torch` matmuls (no custom kernels). Slurm 14 is the final experimental batch.
+- **Approved exceptions (2026-12-09, Amendment 2)**: a 2-GPU NCCL all-reduce **communication-only** microbenchmark (no distributed training; run on a 2×A30 pair via `slurm/15_comm_bench_a30.sbatch`, because the A100 `gpu` partition allows 1 GPU per job), a width sweep up to d_model 768 (~64M params, 100M tokens), and benchmark-only `serial_fused` / `parallel_grouped` / hybrid fusion variants built from plain `torch` matmuls (no custom kernels). Slurm 14 was declared final; **Amendment 3 (2026-12-10)** adds Slurm 16, a tokens-per-parameter sweep (d256/d512/d768, 25M–500M tokens, single A100) to test a hypothesis raised by Slurm 14.
 
 ## 2. Mandatory Self-Implementation & Experimental Controls
 
