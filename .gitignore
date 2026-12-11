@@ -25,3 +25,6 @@ results/traces/
 .vscode/
 .idea/
 .ipynb_checkpoints/
+report/*.log
+report/*.blg
+report/*.aux

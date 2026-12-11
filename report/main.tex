@@ -1,0 +1,356 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage[preprint]{neurips_2024}
+\makeatletter
+\renewcommand{\@noticestring}{CSC5051 Natural Language Processing, Final Project Report (Track B2), CUHK-Shenzhen, Fall 2026.}
+\makeatother
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black,
+  pdfauthor={Shanzhao Ruan},
+  pdftitle={Why Did Most Transformers Return to Serial Blocks?}
+}
+\graphicspath{{figures/}}
+\setlist{nosep, leftmargin=1.4em}
+\crefname{section}{Section}{Sections}
+\crefname{table}{Table}{Tables}
+\crefname{figure}{Figure}{Figures}
+\crefname{equation}{Eq.}{Eqs.}
+\newcommand{\Ser}{\textsc{Serial}}
+\newcommand{\Par}{\textsc{Parallel}}
+\newcommand{\nats}{\,nats}
+
+\title{Why Did Most Transformers Return to Serial Blocks?\\A Controlled From-Scratch Study of Parallel Attention--MLP Blocks}
+
+\author{%
+  Shanzhao Ruan \\
+  The Chinese University of Hong Kong, Shenzhen \\
+  \texttt{226040466@link.cuhk.edu.cn}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Parallel Transformer blocks compute attention and the MLP from the same input. GPT-J, GPT-NeoX and PaLM used them for speed, yet most recent open models use serial blocks, and the reason is rarely stated.
+We ask whether the shift reflects a quality cost of the parallel form, or a speed benefit that only pays off in some settings.
+We implement the full pipeline from scratch (byte-level BPE tokenizer, decoder, AdamW, training loop) and compare the two blocks with matched data, initialization and token budget. Each block gets its own tuned learning rate, and every prediction was committed before its run.
+Across 11 model-size $\times$ token-budget cells (9--64M parameters, 25M--500M FineWeb-Edu tokens, two seeds each), the parallel block leads only while models are under-trained, by up to 0.46\nats{} of validation loss.
+With about 10 or more training tokens per parameter, the serial block is better in all 8 seeds, by a small but stable 0.01--0.03\nats.
+Interventions show that the serial MLP reads the content of the same-layer attention output, mostly in the first and last layers.
+The parallel block's speed gain is 7--9\% training throughput over the best serial fusion on one GPU, and an estimated 12--14\% of prefill time in two-way tensor parallelism.
+A learning rate shared by both blocks exaggerates the quality gap threefold.
+Our main limitation is scale: we do not extrapolate beyond 64M parameters.
+\end{abstract}
+
+% ======================================================================
+\section{Introduction}
+
+\paragraph{Research topic.}
+A pre-norm Transformer block adds an attention output $a$ and an MLP output $m$ to the residual stream $x$.
+In a \Ser{} block the MLP reads the stream \emph{after} attention, $m=\mathrm{MLP}(\mathrm{norm}(x+a))$; in a \Par{} block it reads the same input as attention, $m=\mathrm{MLP}(\mathrm{norm}(x))$ (\cref{fig:blocks}).
+The parallel form removes one sequential dependency inside each block, so its matrix multiplies can be fused and, under tensor parallelism, one of the two all-reduces per layer disappears.
+Lecture 3 of Stanford CS336 \citep{cs336lecture3} notes that ``a few models (GPT-J, PaLM, GPT-NeoX) do parallel layers'' and that ``most models now use serial layers'', but gives no reason.
+We study this question for decoder-only language models trained from scratch on one GPU.
+
+\paragraph{Why it matters.}
+The choice trades a sequential dependency for speed, and published evidence on its cost is mixed: PaLM reports a small loss at 8B and none at 62B \citep{palm}, Falcon reports no measurable loss \citep{falcon}, and FAL reports a clear loss \citep{fal}.
+These results come from different recipes and scales, and architecture comparisons are known to be sensitive to both \citep{narang2021,zhao2026}.
+A controlled answer tells practitioners when the speed is worth it, and shows how two blocks should be compared fairly.
+
+\paragraph{What we did.}
+\begin{itemize}
+  \item \textbf{Approach:} build the whole stack from scratch, then compare the two blocks with everything else matched, tuning the learning rate per block and pre-registering each prediction.
+  \item \textbf{Contributions:}
+  (1) a controlled comparison across 11 size $\times$ budget cells, with per-block tuning, two seeds and a held-out reporting split;
+  (2) evidence that the parallel block's quality advantage is an early-training effect;
+  (3) an intervention study with resample and reverse-injection controls that locates where the serial dependency is used;
+  (4) speed measurements that separate fusion available to both blocks from fusion only the parallel block allows.
+  \item \textbf{Results:} once models see $\gtrsim$10 tokens per parameter, \Ser{} wins in every cell and seed by 0.01--0.03\nats; \Par{}'s single-GPU speed gain over the best \Ser{} fusion is 7--9\% in throughput and 16--20\% in batch-1 latency.
+\end{itemize}
+
+% ======================================================================
+\section{Related Work}
+
+\paragraph{Parallel blocks in practice.}
+GPT-J introduced the parallel block \citep{gptj}, and GPT-NeoX-20B, PaLM, ViT-22B and Falcon adopted it \citep{neox,palm,vit22b,falcon}; Cohere's Command A still uses it \citep{commanda}.
+The stated benefits are of two kinds.
+On one device, the input projections of attention and MLP can be fused; PaLM reports about 15\% faster training at scale \citep{palm}.
+Across devices, Megatron-style tensor parallelism needs one all-reduce per sub-layer \citep{megatron}, and the parallel block halves this count \citep{neox,falcon}; switching PaLM~540B back to serial raised per-step inference latency by 14\% \citep{pope2023inference}.
+Most of this benefit is therefore tied to multi-device deployment.
+
+\paragraph{Evidence on quality.}
+The reported quality cost ranges from none \citep{falcon,commanda} to small \citep{palm} to clear \citep{fal}.
+PaLM attributes its 8B-versus-62B difference to model size. Both models saw 780B tokens, so they also differ in training tokens per parameter (about 97 versus 13); this reading is ours.
+FAL removes the per-block attention-to-MLP edge and instead feeds the first layer's attention output to every MLP, and Ladder Residual overlaps communication with computation \citep{fal,ladder}; both keep part of the speed while avoiding the plain parallel block.
+
+\paragraph{Comparing architectures fairly.}
+\citet{narang2021} found that most Transformer modifications did not transfer across implementations, and \citet{zhao2026} repeat this at 1--3B with one fixed recipe for all variants, arguing that per-method tuning reintroduces confounds.
+For interventions on activations, \citet{heimersheim2024patching} warn that zero-ablation pushes a model off its input distribution and recommend resampling controls.
+Training regimes have also shifted: the average open model went from about 10 to about 300 training tokens per parameter between 2022 and 2025 \citep{epoch2025tokens}, far beyond compute-optimal ratios \citep{chinchilla}.
+
+\paragraph{Gap.}
+To our knowledge no study compares parallel and serial blocks across training amounts with per-block tuning and matched controls. This is the gap we address, at small scale.
+
+% ======================================================================
+\section{Task and Method}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.62\linewidth]{fig_blocks}
+  \caption{The two blocks. Both use two independent RMSNorms and the output $y=x+a+m$; they differ only in whether the MLP sees the attention output $a$.}
+  \label{fig:blocks}
+\end{figure}
+
+\subsection{Task definition}
+We train decoder-only language models that differ only in the block type and measure next-token negative log-likelihood (NLL, nats per token) on held-out documents.
+For a model size and token budget, the \emph{gap} is $g=\mathrm{NLL}_{\Par}-\mathrm{NLL}_{\Ser}$, averaged over two seeds; $g<0$ means \Par{} is better.
+We index training amount by $D/N$, the number of training tokens per model parameter (including the tied embedding).
+The working hypothesis behind the comparison is simple: if \Par{} has an intrinsic quality cost, $g$ should be positive whatever the recipe; if its benefit is contingent, the sign of $g$ and the speed gain should depend on training regime and hardware setting.
+
+\subsection{Quality comparison}
+Both blocks in a cell start from the same saved initial weights and read the same token stream in the same order.
+Each block gets its own learning rate. On the base cell (d512, 100M tokens) we search a grid of five learning rates and two warmups.
+In the other cells we try the base learning rate and one shift ($\times 2$ below 100M tokens, $\div 2$ above), with at most one extension in the winning direction.
+Selection uses the first 262K validation tokens; all reported numbers use a disjoint 2.44M-token tail.
+Each selection rule and numeric prediction was committed to git before the runs it covers (one plan and three amendments).
+
+\subsection{Interventions on the attention-to-MLP edge}
+On final checkpoints we edit one layer at a time and record the change in validation NLL, $\Delta$NLL.
+\emph{Removal} sets $m=\mathrm{MLP}(\mathrm{norm}(x+\alpha a))$ with $\alpha=0$ in a \Ser{} model, so the MLP no longer sees $a$.
+Because removal also moves the MLP input off its training distribution \citep{heimersheim2024patching}, we add a \emph{resample} control that replaces $a$ with the attention output of a different sequence in the batch, keeping its scale.
+\emph{Reverse injection} feeds $x+a$ to the MLP of a \Par{} model, which never saw it in training; it measures how much any such perturbation hurts.
+
+\subsection{Speed}
+We measure training throughput (tokens/s, micro-batch 16 $\times$ 2 accumulation steps) and batch-1 forward latency (sequence length 128) for four variants.
+\texttt{serial} and \texttt{parallel} use separate projections.
+\texttt{serial\_fused} fuses Q/K/V and the two SwiGLU input projections, which any serial model can do.
+\texttt{parallel\_fused} additionally merges the attention and MLP input projections into one matrix multiply, folding both RMSNorm gains into the weights, and merges the two output projections; only the parallel block allows this.
+All fusions use plain \texttt{torch} matrix multiplies.
+For tensor parallelism we time NCCL all-reduces of the per-layer activation on two A30 GPUs and estimate the saved time as eight all-reduces (one per layer) divided by the single-GPU forward time.
+
+% ======================================================================
+\section{Experimental Setup}
+
+\paragraph{Data.}
+We use FineWeb-Edu \citep{fineweb} (\texttt{sample-10BT}) with a document-level 98/2 train/validation split (seed 42).
+A byte-level BPE tokenizer with 8,192 tokens is trained on 2M characters of training text.
+The 100M-token and 520M-token training streams share the first 129M tokens and a byte-identical 2.72M-token validation set.
+
+\paragraph{Models and training.}
+All models have 8 layers, context 512, RoPE \citep{rope}, SwiGLU MLPs \citep{swiglu}, RMSNorm \citep{rmsnorm} and tied embeddings.
+Widths are $d=256/512/768$ with 4/8/12 heads and MLP widths 704/1408/2112, giving 8.5M, 29.9M and 64.1M parameters.
+We train with our AdamW \citep{adamw} ($\beta=(0.9,0.95)$, weight decay 0.1, gradient clipping 1.0), a cosine schedule to 10\% of the peak learning rate, warmup $\min(300, 0.1\cdot\text{steps})$, 32,768 tokens per step and bf16 precision.
+
+\paragraph{Baselines.}
+The two blocks are each other's baseline. We also report the uniform recipe used in our first runs (learning rate $6\times10^{-4}$ for both) as the comparison a single fixed recipe would give.
+
+\paragraph{Hardware and cost.}
+All training ran on one NVIDIA A100-PCIe-40GB with PyTorch 2.11. The 122 training runs took about 40 GPU-hours, plus evaluation and benchmarks; the all-reduce benchmark used two A30 GPUs connected by PCIe without NVLink.
+
+% ======================================================================
+\section{Results and Analysis}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_quality}
+  \caption{\Par{}~$-$~\Ser{} validation NLL ($<0$: \Par{} better). \textbf{A}: one 500M-token run per block (d512), mean of two seeds with the band spanning them. \textbf{B}: end-of-training gap in 11 size $\times$ budget cells; filled markers are two-seed means, hollow markers individual seeds; values below $-0.12$ are printed at the edge.}
+  \label{fig:quality}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{Tuned end-of-training validation NLL (2.44M-token held-out tail, mean of seeds 42 and 123), sorted by tokens per parameter. $g=\mathrm{NLL}_{\Par}-\mathrm{NLL}_{\Ser}$; negative values favour \Par{}.}
+  \label{tab:main}
+  \small
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    Size & Tokens & $D/N$ & \Ser{} & \Par{} & $g$ (mean) & $g$ (seeds) \\
+    \midrule
+    d768 & 100M & 1.6  & 3.503 & 3.497 & $-0.006$ & $-0.003$ / $-0.009$ \\
+    d512 & 50M  & 1.7  & 4.047 & 3.794 & $-0.253$ & $-0.254$ / $-0.253$ \\
+    d256 & 25M  & 2.9  & 5.038 & 4.578 & $-0.461$ & $-0.469$ / $-0.452$ \\
+    d512 & 100M & 3.3  & 3.611 & 3.536 & $-0.075$ & $-0.089$ / $-0.062$ \\
+    d768 & 300M & 4.7  & 3.175 & 3.191 & $+0.016$ & $+0.018$ / $+0.014$ \\
+    d256 & 50M  & 5.9  & 4.132 & 3.982 & $-0.150$ & $-0.124$ / $-0.175$ \\
+    d512 & 200M & 6.7  & 3.385 & 3.359 & $-0.026$ & $-0.036$ / $-0.016$ \\
+    \midrule
+    d256 & 100M & 11.7 & 3.693 & 3.719 & $+0.026$ & $+0.029$ / $+0.024$ \\
+    d512 & 500M & 16.7 & 3.180 & 3.194 & $+0.014$ & $+0.012$ / $+0.017$ \\
+    d256 & 200M & 23.5 & 3.543 & 3.566 & $+0.024$ & $+0.029$ / $+0.018$ \\
+    d256 & 500M & 58.7 & 3.425 & 3.438 & $+0.013$ & $+0.018$ / $+0.008$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Main result: \Par{}'s quality edge is an early-training effect}
+\Cref{fig:quality} and \cref{tab:main} show the matched comparison.
+Within a single 500M-token run (\cref{fig:quality}A), \Par{} leads by 0.31\nats{} after 16M tokens. The lead shrinks steadily, the sign flips near 160M tokens, and \Ser{} stays ahead by about 0.015\nats{} to the end.
+Across cells (\cref{fig:quality}B), \Par{} is better whenever training is short, by up to 0.46\nats.
+In all four cells with $D/N\gtrsim 10$, \Ser{} is better in every seed (8/8), by 0.013--0.026\nats. In perplexity this is about 1--3\%, for example 24.0 versus 24.4 at d512 with 500M tokens.
+The gap does not keep growing: for d256 it is $+0.026$, $+0.024$ and $+0.013$ at $D/N=12$, 23 and 59.
+The crossover point differs by size, from below $D/N=5$ for d768 to between 7 and 17 for d512.
+
+\paragraph{Recipe sensitivity.}
+The sign of the comparison depends on the recipe, which is why we tune each block.
+On the base cell, a shared learning rate of $6\times10^{-4}$ with 300 warmup steps favours \Ser{} by 0.050, while $2.4\times10^{-3}$ with 150 steps favours \Par{} by 0.146.
+\Par{} tolerates higher learning rates (its best is $2\times$ \Ser{}'s on the base cell) and is nearly insensitive to warmup (0.001\nats{} versus 0.040--0.061 for \Ser{}).
+At 500M tokens, the shared $6\times10^{-4}$ recipe gives a gap of 0.043, three times the tuned 0.014.
+
+\subsection{Where the serial dependency is used}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\linewidth]{fig_mechanism}
+  \caption{$\Delta$NLL when editing one layer of the final d512 / 500M-token checkpoints (log scale). Bars: mean of two seeds; dots: seeds.}
+  \label{fig:mechanism}
+\end{figure}
+
+\Cref{fig:mechanism} shows the three interventions per layer.
+In every layer, replacing $a$ with another sequence's attention output hurts at least as much as removing it, so the \Ser{} MLP uses the content of $a$, not only its scale.
+The dependency is concentrated in the outer layers: removal costs 0.36--0.43\nats{} in layer 0, 0.15--0.19 in layer 1 and 0.11--0.12 in layer 7, but under 0.08 in layers 2--4.
+In a 100M-token run with dense checkpoints, the layer-0 dependency peaks after 600--1,000 steps and then declines, while layers 1 and 7 keep growing.
+
+\subsection{Speed: small on one GPU, larger across GPUs}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.96\linewidth]{fig_system}
+  \caption{\Par{}'s speed advantage over \Ser{} (d512). Rows 1--3: A100, median of three repeats, each block with its best fusion. Row 4: measured all-reduce time on two PCIe A30s times eight layers, as a share of single-GPU forward time.}
+  \label{fig:system}
+\end{figure}
+
+\Cref{fig:system} separates four settings.
+Without fusion the two blocks run at the same speed (within 1.5\%).
+Fusing Q/K/V and the SwiGLU inputs helps both blocks equally: \texttt{parallel} with only these grouped fusions is within 0.4\% of \texttt{serial\_fused}.
+The fusion that only \Par{} allows adds 6.8--9.3\% training throughput and cuts batch-1 latency by 16--20\%, because at this size a batch-1 forward pass is bound by kernel-launch overhead.
+In two-way tensor parallelism, \Par{} saves one all-reduce per layer, about 0.96\,ms per prefill forward of 512 tokens, or 12--14\% of the single-GPU forward time.
+For the B2 throughput control, keeping 32 sequences per step and varying micro-batch size from 4 to 32 raised \Ser{} throughput $2.35\times$ up to micro-batch 16, after which memory grew by 86\% for a 1\% gain; fused SDPA attention added a further 51\% (\cref{app:e3}).
+
+\subsection{Failures and limitations}
+\label{sec:failures}
+
+\paragraph{Falsified predictions.}
+We pre-registered that $g$ would keep growing with $D/N$ (Spearman $\rho\geq0.8$ for d256). It did not ($\rho=0.60$); the gap plateaus.
+We also predicted that injecting $a$ into \Par{}'s layer 0 would hurt \emph{less} than removing it from \Ser{}'s layer 0. It hurt 13 times more (4.7 versus 0.36--0.43\nats).
+Our explanation is that layer 0 reads only token embeddings, so adding an attention output of comparable size moves its MLP input far off distribution in either direction. The large layer-0 bars in \cref{fig:mechanism} therefore measure fragility as well as dependence.
+A hybrid that keeps \Ser{} blocks only in layers 0, 1 and 7, motivated by \cref{fig:mechanism}, was worse than both pure designs at 100M and 500M tokens.
+
+\paragraph{Limitations.}
+Our models have at most 64M parameters and see at most 59 tokens per parameter, so we cannot test the regime of modern LLMs directly.
+In our design, $D/N$, step count and warmup length vary together: total tokens predict $g$ about as well as $D/N$ (Spearman 0.68 versus 0.62), and short budgets use shorter warmup, which \Ser{} is more sensitive to.
+The learning-rate grid is coarse, warmup was not tuned per cell, and each cell has two seeds.
+The tensor-parallel saving is estimated from an all-reduce benchmark, not measured in a sharded model.
+
+% ======================================================================
+\section{Conclusion}
+We asked why most Transformers returned to serial blocks, using a matched, pre-registered, from-scratch comparison.
+\Par{}'s quality advantage appears only while models are under-trained; with about 10 or more tokens per parameter, \Ser{} is consistently better by 0.01--0.03\nats.
+\Ser{}'s extra edge is used mainly in the first and last layers, and \Par{}'s speed gain is modest on one GPU and larger in multi-GPU inference.
+Modern models train on hundreds of tokens per parameter, so a small but consistent quality cost against a setting-dependent speed gain is plausibly one reason for the shift. It is not the only possible reason.
+Testing larger models at fixed step counts, which would separate $D/N$ from training length, is the most direct next step.
+
+% ======================================================================
+\section*{Ethics and Broader Impact}
+This work trains small language models on a public web corpus for analysis only; we release no models. The main cost is energy, about 40 A100-hours of training.
+
+\section*{Reproducibility Checklist}
+\begin{itemize}
+  \item Code, configs, Slurm scripts and all result logs: \url{https://github.com/ZakuZakuu/why-wait-transformer}.
+  \item Data: FineWeb-Edu \texttt{sample-10BT} (ODC-BY); preparation in \texttt{scripts/prepare\_data.py} with SHA-256 hashes of the token files in the repository.
+  \item Seeds 42 and 123; shared initial weights per size and seed; training is deterministic (a rerun matched exactly).
+  \item Environment: Python 3.11, PyTorch 2.11 (CUDA 12.8), NVIDIA A100-PCIe-40GB; NCCL 2.28 on 2$\times$A30.
+  \item One command rebuilds \cref{tab:main} from committed logs: \texttt{uv run python scripts/plot\_dn\_sweep.py}. Checkpoints are not released.
+\end{itemize}
+
+\section*{Generative AI Use}
+Generative AI helped substantially. Codex CLI wrote most of the experiment runners and Slurm scripts from written specifications. Claude reviewed code, helped analyse results, wrote the figure scripts and drafted parts of this report and the poster. The author designed the study, wrote the pre-registrations, checked every reported number against the committed logs and takes responsibility for all claims.
+
+\section*{Acknowledgment}
+The question comes from Stanford CS336, whose materials we gratefully acknowledge. We thank the CSC5051 teaching team for their guidance.
+
+\section*{Contribution}
+\begin{table}[h]
+  \centering
+  \begin{tabular}{lll}
+    \toprule
+    Member & Details & Ratio \\
+    \midrule
+    Shanzhao Ruan & Conceptualization, implementation, experiments, analysis, writing & 100\% \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+% ======================================================================
+\appendix
+\section{Pre-registered predictions}
+\label{app:prereg}
+\Cref{tab:prereg} lists the predictions that bear on the main claims; the full documents are in \texttt{docs/}.
+
+\begin{table}[h]
+  \centering
+  \caption{Selected pre-registered predictions and outcomes.}
+  \label{tab:prereg}
+  \small
+  \begin{tabular}{p{0.56\linewidth}p{0.18\linewidth}l}
+    \toprule
+    Prediction & Observed & Verdict \\
+    \midrule
+    Tuned \Ser{} beats tuned \Par{} at d512 / 100M & $g=-0.075$ & falsified \\
+    \Ser{} is $>2\times$ more warmup-sensitive than \Par{} & 30--90$\times$ & holds \\
+    \Par{} at the \Ser{} learning rate brings the 500M gap within $\pm0.010$ & $g=+0.014$ & falsified \\
+    Resample $\Delta$NLL $\geq$ 50\% of removal $\Delta$NLL in layer 0 & 420--490\% & holds \\
+    Reverse injection in \Par{} layer 0 $<$ removal in \Ser{} layer 0 & 13$\times$ larger & falsified \\
+    Unfused \Par{} and \Ser{} throughput within $\pm3\%$ & $+0.6$ / $+1.4\%$ & holds \\
+    Hybrid (\Ser{} in layers 0, 1, 7) within 0.005 of \Ser{} at 500M and 0.020 of \Par{} at 100M & $+0.018$ / $+0.084$ & falsified \\
+    $g$ rises with $D/N$ for d256 (Spearman $\geq0.8$) & $\rho=0.60$ & falsified \\
+    $g$ rises with $D/N$ for d512 (Spearman $\geq0.8$) & $\rho=1.00$ & holds \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{B2 throughput control}
+\label{app:e3}
+\begin{table}[h]
+  \centering
+  \caption{\Ser{} d512 training throughput at a fixed 32 sequences per optimizer step on one A100 (bf16).}
+  \small
+  \begin{tabular}{lcrrr}
+    \toprule
+    Micro-batch $\times$ accumulation & Attention & Tokens/s & Speed-up & Peak memory (MiB) \\
+    \midrule
+    4 $\times$ 8  & eager & 57,674  & 1.00$\times$ & 1,586 \\
+    8 $\times$ 4  & eager & 96,740  & 1.68$\times$ & 2,638 \\
+    16 $\times$ 2 & eager & 135,514 & 2.35$\times$ & 4,686 \\
+    32 $\times$ 1 & eager & 137,027 & 2.38$\times$ & 8,702 \\
+    16 $\times$ 2 & SDPA  & 205,078 & 3.56$\times$ & 3,207 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+The PyTorch profiler shows that at micro-batch 16 the eager run spends most CUDA time in element-wise copies and multiplies (24\% and 21\%), not in matrix multiplies (17\%); with SDPA, matrix multiplies become the largest share (27\%).
+
+\end{document}
