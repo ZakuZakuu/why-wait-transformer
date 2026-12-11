@@ -134,7 +134,7 @@ def main() -> None:
     set_text(by_id[95], [
         ("A controlled, from-scratch comparison of Parallel and Serial Attention + MLP blocks",
          {"size": 21, "color": MUTED, "align": PP_ALIGN.CENTER}),
-        ("**Author:** Ryan Ruan        **Student ID:** [Student ID]        **Email:** [Email]",
+        ("**Author:** Shanzhao Ruan        **Student ID:** 226040466        **Email:** 226040466@link.cuhk.edu.cn",
          {"size": 20, "align": PP_ALIGN.CENTER}),
     ], align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
     by_id[94].top, by_id[94].height = Cm(1.7), Cm(2.0)
