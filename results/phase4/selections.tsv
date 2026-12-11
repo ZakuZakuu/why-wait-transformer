@@ -1,0 +1,15 @@
+cell	arm	lr
+d256_25m	serial	4.8e-3
+d256_25m	parallel	4.8e-3
+d256_50m	serial	4.8e-3
+d256_50m	parallel	4.8e-3
+d256_200m	serial	4.8e-3
+d256_200m	parallel	4.8e-3
+d256_500m	serial	4.8e-3
+d256_500m	parallel	2.4e-3
+d512_50m	serial	1.2e-3
+d512_50m	parallel	2.4e-3
+d512_200m	serial	1.2e-3
+d512_200m	parallel	2.4e-3
+d768_300m	serial	1.2e-3
+d768_300m	parallel	1.2e-3

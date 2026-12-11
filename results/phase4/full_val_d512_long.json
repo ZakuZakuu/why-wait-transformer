@@ -1,0 +1,136 @@
+{
+  "val_bin": "/home/u220320627/why-wait-transformer/data/prepared_fineweb_500m/val.bin",
+  "prefix_tokens": 262144,
+  "batch_size": 32,
+  "device": "cuda",
+  "precision": "bf16",
+  "checkpoints": [
+    {
+      "label": "d512_200m_lr1.2e-3_seed123_serial",
+      "path": "results/phase4/d512_200m/lr1.2e-3_seed123/serial/checkpoints/step_006104.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.3804066330194473,
+          "ppl": 29.382716667194455
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.385757732711382,
+          "ppl": 29.540367940956163
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.385238838195801,
+          "ppl": 29.525043582250035
+        }
+      }
+    },
+    {
+      "label": "d512_200m_lr1.2e-3_seed42_serial",
+      "path": "results/phase4/d512_200m/lr1.2e-3_seed42/serial/checkpoints/step_006104.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.376549020409584,
+          "ppl": 29.269587872689904
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.3834647028238183,
+          "ppl": 29.472708596473442
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.382794091195771,
+          "ppl": 29.452950481130014
+        }
+      }
+    },
+    {
+      "label": "d512_200m_lr6e-4_seed42_serial",
+      "path": "results/phase4/d512_200m/lr6e-4_seed42/serial/checkpoints/step_006104.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.3927042484283447,
+          "ppl": 29.74628494597142
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.3958977596871804,
+          "ppl": 29.84143188740617
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.395588085868142,
+          "ppl": 29.832192207945273
+        }
+      }
+    },
+    {
+      "label": "d512_200m_lr1.2e-3_seed42_parallel",
+      "path": "results/phase4/d512_200m/lr1.2e-3_seed42/parallel/checkpoints/step_006104.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.3628221601247787,
+          "ppl": 28.870553340712394
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.3672404209239373,
+          "ppl": 28.998393181702994
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.3668119835131094,
+          "ppl": 28.985971846282453
+        }
+      }
+    },
+    {
+      "label": "d512_200m_lr2.4e-3_seed123_parallel",
+      "path": "results/phase4/d512_200m/lr2.4e-3_seed123/parallel/checkpoints/step_006104.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.3646690249443054,
+          "ppl": 28.923922617747913
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.370082877626355,
+          "ppl": 29.08093711696614
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.369557897972338,
+          "ppl": 29.06567422336483
+        }
+      }
+    },
+    {
+      "label": "d512_200m_lr2.4e-3_seed42_parallel",
+      "path": "results/phase4/d512_200m/lr2.4e-3_seed42/parallel/checkpoints/step_006104.pt",
+      "slices": {
+        "prefix": {
+          "tokens_evaluated": 262144,
+          "nll": 3.344882309436798,
+          "ppl": 28.357238090935052
+        },
+        "disjoint_tail": {
+          "tokens_evaluated": 2441216,
+          "nll": 3.347663143337173,
+          "ppl": 28.436204605432007
+        },
+        "full_val": {
+          "tokens_evaluated": 2703360,
+          "nll": 3.3473934867165305,
+          "ppl": 28.428537628366225
+        }
+      }
+    }
+  ],
+  "alpha_check": null
+}

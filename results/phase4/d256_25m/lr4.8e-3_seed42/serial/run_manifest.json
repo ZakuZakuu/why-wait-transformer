@@ -1,0 +1,58 @@
+{
+  "run_name": "d256_25m_lr4.8e-3_seed42_serial",
+  "git_commit": "b305f7a",
+  "seed": 42,
+  "device": "cuda",
+  "gpu_name": "NVIDIA A100-PCIE-40GB",
+  "python_version": "3.11.9",
+  "torch_version": "2.11.0+cu128",
+  "num_parameters": 8524032,
+  "parallel": false,
+  "tokens_per_step": 32768,
+  "tokens_seen": 25001984,
+  "final_train_loss": 4.910080432891846,
+  "final_val_nll": 5.04183042049408,
+  "tokens_per_second": 281728.16672508686,
+  "pure_train_seconds": 88.62875263858587,
+  "wall_total_seconds": 98.52643204201013,
+  "peak_memory_allocated_mb": 5102.52294921875,
+  "peak_memory_reserved_mb": 5244.0,
+  "checkpoints": [
+    {
+      "step": 763,
+      "tokens_seen": 25001984,
+      "path": "/home/u220320627/why-wait-transformer/results/phase4/d256_25m/lr4.8e-3_seed42/serial/checkpoints/step_000763.pt"
+    }
+  ],
+  "config": {
+    "run_name": "d256_25m_lr4.8e-3_seed42_serial",
+    "seed": 42,
+    "model": {
+      "vocab_size": 8192,
+      "context_length": 512,
+      "d_model": 256,
+      "n_layers": 8,
+      "n_heads": 4,
+      "d_ff": 704,
+      "parallel": false,
+      "use_sdpa": false,
+      "rope_base": 10000.0,
+      "tie_embeddings": true
+    },
+    "train": {
+      "micro_batch_size": 32,
+      "grad_accum_steps": 2,
+      "target_tokens": 25000000,
+      "eval_interval": 250,
+      "checkpoint_steps": [
+        763
+      ],
+      "lr": 0.0048,
+      "min_lr": 0.00048,
+      "warmup_steps": 76,
+      "weight_decay": 0.1,
+      "grad_clip": 1.0,
+      "precision": "bf16"
+    }
+  }
+}

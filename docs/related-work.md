@@ -130,6 +130,21 @@
 
 ---
 
+## I. 与"每参数训练 token 数（D/N）"相关的文献（2026-12-11 补充，配合 Slurm 16）
+
+| 来源 | 要点 | 与我们的关系 | 状态 |
+| :--- | :--- | :--- | :--- |
+| **PaLM**（2204.02311） | 8B 上并行块有小幅质量下降，62B 上没有；作者归因于**模型规模** | 两者都训练了 780B tokens，所以 D/N 分别约为 97（8B）和 13（62B）。**按 D/N 重新解读**，方向与我们的观察一致：D/N 越高，Serial 越占优。这种重新解读是我们自己提出的，PaLM 原文并没有这样讲 | ✅ 原结论 / 重新解读为我们的推断 |
+| **MABViT**（2312.01324，视觉 Transformer） | 在图像分类上，并行块明显变差；作者推测大规模下两者表现接近，是因为"表示坍缩" | 同样从"规模"角度解释，没有讨论数据量 | 🟡 |
+| **Efficiently Scaling Transformer Inference**（2211.05102） | 把 PaLM 540B 改成串行块后，每步推理延迟高 14%，主要来自多卡通信；在 prefill 阶段差距缩小 | 系统层面的证据，与我们在 A30 上的通信测量相互印证 | 🟡（检索摘要） |
+| **Epoch AI**（training tokens per parameter） | 开源模型的平均 D/N 从 2022 年的约 10 上升到 2025 年的约 300 | 时间上与并行块从流行到淡出吻合，**但只是相关**：同一时期还有 Llama 生态、FlashAttention 等因素；也有反例，如 GPT-J 6B 的 D/N 约为 67，用的却是并行块 | 🟡 |
+
+**检索结论**：据我们检索，**没有找到**在不同 D/N 下对并行块与串行块做受控比较的研究。Loop / Hyperloop Transformer 等工作研究过 D/N 或过度训练，但对象是循环结构，不是块内并行。报告中应写作"据我们检索尚未见到"，而不是"首次发现"。
+
+**我们的结果（Slurm 16，`results/phase4/SUMMARY.md`）**：预注册的"单调上升"形式**没有得到支持**（H3.1 不成立）。探索性地看，D/N ≳ 10 时 Serial 稳定小幅领先（+0.01～+0.03），但没有随 D/N 继续扩大；Parallel 的大幅优势只出现在训练不充分时。
+
+---
+
 ## Sources
 
 - PaLM: https://arxiv.org/abs/2204.02311
@@ -153,3 +168,8 @@
 - Zhao et al. 2026: https://arxiv.org/abs/2605.20798
 - Hymba: https://arxiv.org/abs/2411.13676 （code: https://github.com/NVlabs/hymba）
 - Command A+ coverage: https://ai-tldr.dev/models/command-a-plus-05-2026/ ; https://theaibench.ai/changes/drops/2026-05-20-command-a-plus/
+- MABViT: https://arxiv.org/abs/2312.01324
+- Efficiently Scaling Transformer Inference: https://arxiv.org/abs/2211.05102
+- Epoch AI, training tokens per parameter: https://epoch.ai/data-insights/training-tokens-per-parameter
+- How to Loop Your Transformer: https://arxiv.org/abs/2610.40325
+- Hyperloop Transformers: https://arxiv.org/abs/2604.21254
