@@ -167,7 +167,7 @@ We train with our AdamW \citep{adamw} ($\beta=(0.9,0.95)$, weight decay 0.1, gra
 The two blocks are each other's baseline. We also report the uniform recipe used in our first runs (learning rate $6\times10^{-4}$ for both) as the comparison a single fixed recipe would give.
 
 \paragraph{Hardware and cost.}
-All training ran on one NVIDIA A100-PCIe-40GB with PyTorch 2.11. The 122 training runs took about 40 GPU-hours, plus evaluation and benchmarks; the all-reduce benchmark used two A30 GPUs connected by PCIe without NVLink.
+All formal training ran on one NVIDIA A100-PCIe-40GB with PyTorch 2.11. The 120 training runs took about 40 GPU-hours, plus evaluation and benchmarks; the all-reduce benchmark used two A30 GPUs connected by PCIe without NVLink.
 
 % ======================================================================
 \section{Results and Analysis}

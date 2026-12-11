@@ -96,7 +96,7 @@ configs/          JSON run configs
 slurm/            01–16 cluster scripts, in execution order
 results/          lightweight logs, CSV/JSON results and per-batch SUMMARY.md (no checkpoints)
 docs/             proposal, pre-registrations, related work
-poster/           A2 poster (template, figures, poster.pptx)
+poster/           A2 poster (template, figures, poster.pptx/pdf) and talk notes (talk.md)
 report/           final report (NeurIPS-style template)
 tests/            CPU unit tests
 ```
